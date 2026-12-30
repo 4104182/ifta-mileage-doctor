@@ -70,6 +70,7 @@
       <button id="run" type="button">Run</button>
       <button id="sample" type="button" class="secondary">Load sample</button>
       <button id="download" type="button" disabled>Download report</button>
+      <button id="download-csv" type="button" class="secondary" disabled>Download CSV</button>
     </div>
     <pre id="output">Your IFTA return will appear here.</pre>
   </div>
@@ -519,24 +520,58 @@ function checkReasons(result) {
   return reasons;
 }
 
-window.runTool = function (inputText, options) {
-  options = options || {};
-  var result;
-  try {
-    var milesByState = loadTrips(inputText || "");
-    var gallonsByState = loadFuel(options.fuelText || "");
-    var ratesByState = loadRates(options.ratesText || "");
-    result = buildReturn(milesByState, gallonsByState, ratesByState, options.quarter || null);
-  } catch (e) {
-    if (e instanceof InputError) { return "error: " + e.message + "\n"; }
-    throw e;
+function csvSafeCell(value) {
+  var s = (value === null || value === undefined) ? "" : String(value);
+  if (/^[=+\-@\t\r]/.test(s)) {
+    s = "'" + s;
   }
+  if (/[",\r\n]/.test(s)) {
+    return "\"" + s.replace(/"/g, "\"\"") + "\"";
+  }
+  return s;
+}
+
+function formatCsv(result) {
+  var headers = [
+    "state",
+    "miles",
+    "taxable_gallons",
+    "tax_paid_gallons",
+    "net_gallons",
+    "rate",
+    "tax_due"
+  ];
+  var rows = [headers.map(csvSafeCell).join(",")];
+  Object.keys(result.states).sort().forEach(function (state) {
+    var e = result.states[state];
+    rows.push([
+      state,
+      fmt2(e.miles),
+      fmt2(e.taxable_gallons),
+      fmt2(e.tax_paid_gallons),
+      fmt2(e.net_gallons),
+      e.rate !== null ? fmt2(e.rate) : "",
+      e.tax_due !== null ? fmt2(e.tax_due) : ""
+    ].map(csvSafeCell).join(","));
+  });
+  return rows.join("\n") + "\n";
+}
+
+function exportMeta(isJson) {
+  return isJson
+    ? { filename: "ifta-mileage-doctor-report.json", mime: "application/json" }
+    : { filename: "ifta-mileage-doctor-report.txt", mime: "text/plain" };
+}
+
+function computeDisplayResult(inputText, options) {
+  var milesByState = loadTrips(inputText || "");
+  var gallonsByState = loadFuel(options.fuelText || "");
+  var ratesByState = loadRates(options.ratesText || "");
+  var result = buildReturn(milesByState, gallonsByState, ratesByState, options.quarter || null);
   var display = result;
   var stateFilter = (options.state || "").trim();
   if (stateFilter) {
-    var code;
-    try { code = parseState(stateFilter, "--state"); }
-    catch (e) { return "error: " + e.message + "\n"; }
+    var code = parseState(stateFilter, "--state");
     display = Object.assign({}, result);
     if (!(code in result.states)) {
       display.fleet_total_miles = result.total_miles;
@@ -566,13 +601,41 @@ window.runTool = function (inputText, options) {
         (entry.miles.cmp(Dec.ZERO) <= 0 && entry.tax_paid_gallons.cmp(Dec.ZERO) > 0) ? [code] : [];
     }
   }
+  return { result: result, display: display };
+}
+
+window.csvSafeCell = csvSafeCell;
+window.formatCsv = formatCsv;
+window.exportMeta = exportMeta;
+
+window.runToolCsv = function (inputText, options) {
+  options = options || {};
+  var computed;
+  try {
+    computed = computeDisplayResult(inputText, options);
+  } catch (e) {
+    if (e instanceof InputError) { return "error: " + e.message + "\n"; }
+    throw e;
+  }
+  return formatCsv(computed.display);
+};
+
+window.runTool = function (inputText, options) {
+  options = options || {};
+  var computed;
+  try {
+    computed = computeDisplayResult(inputText, options);
+  } catch (e) {
+    if (e instanceof InputError) { return "error: " + e.message + "\n"; }
+    throw e;
+  }
   var out;
   if (options.json) {
-    out = JSON.stringify(returnToJson(display), null, 2) + "\n";
+    out = JSON.stringify(returnToJson(computed.display), null, 2) + "\n";
   } else {
-    out = formatText(display);
+    out = formatText(computed.display);
     if (options.check) {
-      var reasons = checkReasons(result);
+      var reasons = checkReasons(computed.result);
       if (reasons.length) { out += "CHECK FAILED: " + reasons.join("; ") + "\n"; }
       else { out += "CHECK PASSED: all states with miles have rates, no fuel in states with no miles\n"; }
     }
@@ -597,7 +660,10 @@ var jsonEl = document.getElementById("json");
 var outputEl = document.getElementById("output");
 var runEl = document.getElementById("run");
 var downloadEl = document.getElementById("download");
+var downloadCsvEl = document.getElementById("download-csv");
 var reportText = null;
+var reportCsv = null;
+var reportIsJson = false;
 var reportInputs = null;
 var fileRevision = 0;
 var filePending = false;
@@ -608,8 +674,11 @@ function inputSnapshot() {
 }
 function invalidateReport(message) {
   reportText = null;
+  reportCsv = null;
+  reportIsJson = false;
   reportInputs = null;
   downloadEl.disabled = true;
+  downloadCsvEl.disabled = true;
   outputEl.textContent = message;
 }
 function cancelFileRead() {
@@ -672,21 +741,35 @@ function loadSample() {
   invalidateReport(needsRun);
 }
 document.getElementById("sample").addEventListener("click", loadSample);
+function triggerDownload(content, filename, mime) {
+  var blob = new Blob([content], { type: mime });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
 runEl.addEventListener("click", function () {
   if (filePending) { return; }
   reportText = null;
+  reportCsv = null;
+  reportIsJson = false;
   reportInputs = null;
   downloadEl.disabled = true;
+  downloadCsvEl.disabled = true;
+  var opts = {
+    fuelText: fuelEl.value,
+    ratesText: ratesEl.value,
+    quarter: quarterEl.value || "",
+    state: stateEl.value || "",
+    check: checkEl.checked,
+    json: jsonEl.checked
+  };
   var report;
+  var csvReport;
   try {
-    report = window.runTool(inputEl.value, {
-      fuelText: fuelEl.value,
-      ratesText: ratesEl.value,
-      quarter: quarterEl.value || "",
-      state: stateEl.value || "",
-      check: checkEl.checked,
-      json: jsonEl.checked
-    });
+    report = window.runTool(inputEl.value, opts);
+    csvReport = window.runToolCsv(inputEl.value, opts);
   } catch (_) {
     invalidateReport("Could not create a report from these inputs.");
     return;
@@ -694,8 +777,11 @@ runEl.addEventListener("click", function () {
   outputEl.textContent = report.replace(/\n$/, "");
   if (!report || report.startsWith("error: ")) { return; }
   reportText = report;
+  reportCsv = (csvReport && !csvReport.startsWith("error: ")) ? csvReport : null;
+  reportIsJson = Boolean(opts.json);
   reportInputs = inputSnapshot();
   downloadEl.disabled = false;
+  downloadCsvEl.disabled = (reportCsv === null);
 });
 downloadEl.addEventListener("click", function () {
   if (filePending || reportText === null) { return; }
@@ -703,12 +789,16 @@ downloadEl.addEventListener("click", function () {
     invalidateReport(needsRun);
     return;
   }
-  var blob = new Blob([reportText], { type: "text/plain" });
-  var a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "ifta-mileage-doctor-report.txt";
-  a.click();
-  URL.revokeObjectURL(a.href);
+  var meta = window.exportMeta(reportIsJson);
+  triggerDownload(reportText, meta.filename, meta.mime);
+});
+downloadCsvEl.addEventListener("click", function () {
+  if (filePending || reportCsv === null) { return; }
+  if (reportInputs !== inputSnapshot()) {
+    invalidateReport(needsRun);
+    return;
+  }
+  triggerDownload(reportCsv, "ifta-mileage-doctor-report.csv", "text/csv;charset=utf-8");
 });
 loadSample();
 </script>

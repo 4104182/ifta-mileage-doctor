@@ -31,10 +31,11 @@ function harness() {
     }
   }
   const els = Object.fromEntries(
-    ["file","input","fuel","rates","quarter","state","check","json","output","run","sample","download"]
+    ["file","input","fuel","rates","quarter","state","check","json","output","run","sample","download","download-csv"]
       .map(id => [id, new Element(id)])
   );
   els.download.disabled = /<button\b[^>]*id="download"[^>]*\bdisabled\b/.test(html);
+  els["download-csv"].disabled = /<button\b[^>]*id="download-csv"[^>]*\bdisabled\b/.test(html);
   els.output.textContent = "Your IFTA return will appear here.";
   const readers = [], downloads = [], blobs = new Map(); let nextURL = 0;
   class Reader {
