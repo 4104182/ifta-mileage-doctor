@@ -44,11 +44,11 @@
 </header>
 <main>
   <div class="card">
-    <label for="file">Trips JSON file <span class="hint">(or paste the trips JSON below)</span></label>
-    <input type="file" id="file" accept=".json,application/json">
-    <label for="input">Trips JSON (miles by state)</label>
-    <textarea id="input" placeholder="Paste trips JSON here, or load the sample."></textarea>
-    <label for="fuel">Fuel JSON (gallons by state)</label>
+    <label for="file">Trips JSON or CSV file <span class="hint">(or paste trips JSON/CSV below)</span></label>
+    <input type="file" id="file" accept=".json,.csv,application/json,text/csv">
+    <label for="input">Trips JSON or CSV (miles by state)</label>
+    <textarea id="input" placeholder="Paste trips JSON or CSV (state,miles) here, or load the sample."></textarea>
+    <label for="fuel">Fuel JSON or CSV (gallons by state)</label>
     <textarea id="fuel"></textarea>
     <label for="rates">Rates JSON (tax rate per gallon by state)</label>
     <textarea id="rates"></textarea>
@@ -85,8 +85,8 @@
 /* Core logic: a faithful port of ifta_mileage_doctor.py.
    Pure functions only, no DOM access.
    window.runTool(inputText, options) -> report string.
-   inputText is the trips JSON. options:
-     fuelText  fuel purchases JSON text (the CLI --fuel file)
+   inputText is the trips JSON or CSV. options:
+     fuelText  fuel purchases JSON or CSV text (the CLI --fuel file)
      ratesText rates JSON text (the CLI --rates file)
      quarter   quarter label string or "" (CLI --quarter)
      state     two letter state filter or "" (CLI --state)
@@ -280,7 +280,150 @@ function extractList(data, key, label) {
   throw new InputError(label + ": JSON top level must be a list or an object with a '" + key + "' list");
 }
 
+function looksLikeCsv(text) {
+  var s = String(text || "");
+  if (s.charCodeAt(0) === 0xFEFF) { s = s.slice(1); }
+  s = s.trim();
+  if (!s) { return false; }
+  var ch = s.charAt(0);
+  return ch !== "[" && ch !== "{";
+}
+
+function parseCsvRows(text, label) {
+  var rows = [];
+  var row = [];
+  var field = "";
+  var inQuotes = false;
+  var atFieldStart = true;
+  var i = 0;
+  var len = text.length;
+  while (i < len) {
+    var ch = text.charAt(i);
+    if (inQuotes) {
+      if (ch === "\"") {
+        if (i + 1 < len && text.charAt(i + 1) === "\"") {
+          field += "\"";
+          i += 2;
+        } else {
+          inQuotes = false;
+          i += 1;
+        }
+      } else {
+        field += ch;
+        i += 1;
+      }
+    } else if (ch === "\"") {
+      if (atFieldStart && field === "") {
+        inQuotes = true;
+        atFieldStart = false;
+        i += 1;
+      } else {
+        throw new InputError(label + ": invalid CSV: unexpected quote in field");
+      }
+    } else if (ch === ",") {
+      row.push(field);
+      field = "";
+      atFieldStart = true;
+      i += 1;
+    } else if (ch === "\r" || ch === "\n") {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = "";
+      atFieldStart = true;
+      if (ch === "\r" && i + 1 < len && text.charAt(i + 1) === "\n") { i += 2; }
+      else { i += 1; }
+    } else {
+      field += ch;
+      atFieldStart = false;
+      i += 1;
+    }
+  }
+  if (inQuotes) {
+    throw new InputError(label + ": invalid CSV: unterminated quoted field");
+  }
+  if (field !== "" || row.length > 0) {
+    row.push(field);
+    rows.push(row);
+  }
+  return rows;
+}
+
+function loadCsvTotals(text, valueField, label) {
+  var s = String(text || "");
+  if (s.charCodeAt(0) === 0xFEFF) { s = s.slice(1); }
+  if (!s.trim()) {
+    throw new InputError(label + "s: CSV input is empty");
+  }
+  var offset = 0;
+  var stream = s;
+  while (true) {
+    var nl = stream.indexOf("\n");
+    var head = nl === -1 ? stream : stream.slice(0, nl);
+    if (head.trim()) { break; }
+    offset += 1;
+    stream = nl === -1 ? "" : stream.slice(nl + 1);
+  }
+  var rows = parseCsvRows(stream, label + "s");
+  if (!rows.length || !rows[0].length) {
+    throw new InputError(label + "s: CSV is missing a header row");
+  }
+  var header = rows[0];
+  var headerMap = Object.create(null);
+  for (var c = 0; c < header.length; c += 1) {
+    var normalized = String(header[c]).trim().toLowerCase();
+    if (normalized in headerMap) {
+      throw new InputError(label + "s: duplicate CSV column '" + normalized + "'");
+    }
+    headerMap[normalized] = c;
+  }
+  ["state", valueField].forEach(function (required) {
+    if (!(required in headerMap)) {
+      throw new InputError(label + "s: CSV missing required column '" + required + "'");
+    }
+  });
+  var stateIdx = headerMap.state;
+  var valueIdx = headerMap[valueField];
+  var totals = {};
+  for (var r = 1; r < rows.length; r += 1) {
+    var row = rows[r];
+    var rowNum = offset + r + 1;
+    if (row.length > header.length) {
+      var hasExtra = false;
+      for (var e = header.length; e < row.length; e += 1) {
+        if (String(row[e]).trim()) { hasExtra = true; break; }
+      }
+      if (hasExtra) {
+        throw new InputError(label + " row " + rowNum + ": unexpected extra CSV column(s); quote values containing commas");
+      }
+    }
+    var allBlank = true;
+    for (var k = 0; k < row.length; k += 1) {
+      if (String(row[k]).trim()) { allBlank = false; break; }
+    }
+    if (allBlank) { continue; }
+    var rowLabel = label + " row " + rowNum;
+    var rawState = stateIdx < row.length ? row[stateIdx] : "";
+    if (!String(rawState).trim()) {
+      throw new InputError(rowLabel + ": missing required field 'state'");
+    }
+    var state = parseState(String(rawState), rowLabel);
+    rowLabel = label + " " + state + " (row " + rowNum + ")";
+    var rawValue = valueIdx < row.length ? row[valueIdx] : "";
+    if (!String(rawValue).trim()) {
+      throw new InputError(rowLabel + ": missing required field '" + valueField + "'");
+    }
+    var amount = parseDecimal(String(rawValue), valueField, rowLabel);
+    if (amount.cmp(Dec.ZERO) < 0) {
+      throw new InputError(rowLabel + ": " + valueField + " must not be negative: " + pyRepr(rawValue));
+    }
+    totals[state] = (totals[state] || new Dec(false, 0n, 0)).add(amount);
+  }
+  return totals;
+}
+
 function loadTrips(text) {
+  if (looksLikeCsv(text)) { return loadCsvTotals(text, "miles", "trip"); }
   var data = loadJsonText(text, "trips");
   var rawList = extractList(data, "trips", "trips");
   var totals = {};
@@ -303,6 +446,7 @@ function loadTrips(text) {
 }
 
 function loadFuel(text) {
+  if (looksLikeCsv(text)) { return loadCsvTotals(text, "gallons", "fuel purchase"); }
   var data = loadJsonText(text, "fuel");
   var rawList = extractList(data, "fuel", "fuel");
   var totals = {};
