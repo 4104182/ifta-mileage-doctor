@@ -1,8 +1,11 @@
 """Tests for ifta_mileage_doctor. Runnable with unittest or pytest."""
 
+import csv
+import io
 import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from decimal import Decimal
 from pathlib import Path
@@ -13,9 +16,13 @@ from ifta_mileage_doctor import (
     InputError,
     build_return,
     check_reasons,
+    format_csv,
+    is_csv_path,
     load_fuel,
+    load_fuel_csv,
     load_rates,
     load_trips,
+    load_trips_csv,
     main,
 )
 
@@ -218,6 +225,63 @@ class TestValidation(unittest.TestCase):
             build_return({"TX": Decimal("100")}, {}, {"TX": Decimal("0.20")})
 
 
+class TestCsvSupport(unittest.TestCase):
+    def test_is_csv_path(self):
+        self.assertTrue(is_csv_path("trips.csv"))
+        self.assertTrue(is_csv_path("data/FUEL.CSV"))
+        self.assertFalse(is_csv_path("trips.json"))
+        self.assertFalse(is_csv_path("-"))
+        self.assertFalse(is_csv_path(None))
+
+    def test_load_trips_csv_sums_and_normalizes(self):
+        text = " State , Miles \ntx,1000.25\nTX,1399.75\n\nOK,1200\n"
+        self.assertEqual(load_trips_csv(text), {
+            "TX": Decimal("2400.00"),
+            "OK": Decimal("1200"),
+        })
+
+    def test_load_fuel_csv_sums_and_normalizes(self):
+        text = "state,gallons\naz,40\nAZ,50\nNM,60\n"
+        self.assertEqual(load_fuel_csv(text), {
+            "AZ": Decimal("90"),
+            "NM": Decimal("60"),
+        })
+
+    def test_csv_validation_errors(self):
+        for bad in [
+            "",
+            "state,distance\nTX,100\n",
+            "state,miles\nTX,-10\n",
+            "state,miles\nTEXAS,100\n",
+            "state,miles\nTX,\n",
+            "state,state,miles\nTX,TX,100\n",
+        ]:
+            with self.subTest(bad=bad):
+                with self.assertRaises(InputError):
+                    load_trips_csv(bad)
+
+    def test_format_csv_output(self):
+        output = format_csv(sample_return())
+        rows = list(csv.DictReader(io.StringIO(output)))
+        self.assertEqual([row["state"] for row in rows], ["AZ", "NM", "OK", "TX"])
+        by_state = {row["state"]: row for row in rows}
+        self.assertEqual(by_state["TX"]["taxable_gallons"], "300.00")
+        self.assertEqual(by_state["TX"]["tax_due"], "4.00")
+        self.assertEqual(by_state["AZ"]["net_gallons"], "-15.00")
+        self.assertEqual(by_state["AZ"]["tax_due"], "-3.90")
+
+    def test_format_csv_missing_rate_is_empty(self):
+        rates = json.loads((ROOT / "examples" / "rates-missing.json").read_text())
+        trips = json.loads((ROOT / "examples" / "trips.json").read_text())
+        fuel = json.loads((ROOT / "examples" / "fuel.json").read_text())
+        result = build_return(load_trips(json.dumps(trips)),
+                              load_fuel(json.dumps(fuel)),
+                              load_rates(json.dumps(rates)))
+        rows = {r["state"]: r for r in csv.DictReader(io.StringIO(format_csv(result)))}
+        self.assertEqual(rows["AZ"]["rate"], "")
+        self.assertEqual(rows["AZ"]["tax_due"], "")
+
+
 class TestCli(unittest.TestCase):
     def run_cli(self, *args, stdin_data=None):
         cmd = [sys.executable, "ifta_mileage_doctor.py", *args]
@@ -244,6 +308,39 @@ class TestCli(unittest.TestCase):
         self.assertEqual(data["grand_total_tax"], "-0.55")
         self.assertEqual(data["states"]["TX"]["tax_due"], "4.00")
         self.assertEqual(data["states"]["AZ"]["net_gallons"], "-15.00")
+
+    def test_format_csv_cli_with_csv_inputs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            trips_path = Path(tmp) / "trips.csv"
+            fuel_path = Path(tmp) / "fuel.csv"
+            trips_path.write_text("state,miles\nTX,2400\nOK,1200\nNM,600\nAZ,600\n",
+                                  encoding="utf-8")
+            fuel_path.write_text("state,gallons\nTX,280\nOK,170\nNM,60\nAZ,90\n",
+                                 encoding="utf-8")
+            result = self.run_cli(str(trips_path), "--fuel", str(fuel_path),
+                                  "--rates", "examples/rates.json", "--format", "csv")
+        self.assertEqual(result.returncode, 0)
+        rows = list(csv.DictReader(io.StringIO(result.stdout)))
+        self.assertEqual(len(rows), 4)
+        self.assertEqual({r["state"]: r["tax_due"] for r in rows}, {
+            "AZ": "-3.90",
+            "NM": "3.15",
+            "OK": "-3.80",
+            "TX": "4.00",
+        })
+
+    def test_format_csv_check_keeps_stdout_clean(self):
+        result = self.run_cli("examples/trips.json", "--fuel", "examples/fuel.json",
+                              "--rates", "examples/rates-missing.json",
+                              "--format", "csv", "--check")
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn("CHECK FAILED", result.stdout)
+        rows = list(csv.DictReader(io.StringIO(result.stdout)))
+        self.assertEqual(len(rows), 4)
+
+    def test_json_and_conflicting_format_exits_2(self):
+        result = self.run_cli(*self.base_args(), "--json", "--format", "csv")
+        self.assertEqual(result.returncode, 2)
 
     def test_check_passes_on_clean_sample(self):
         result = self.run_cli(*self.base_args(), "--check")
