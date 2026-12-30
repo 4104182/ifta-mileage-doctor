@@ -539,6 +539,8 @@ window.runTool = function (inputText, options) {
     catch (e) { return "error: " + e.message + "\n"; }
     display = Object.assign({}, result);
     if (!(code in result.states)) {
+      display.fleet_total_miles = result.total_miles;
+      display.fleet_total_gallons = result.total_gallons;
       display.states = {};
       display.total_miles = new Dec(false, 0n, -2);
       display.total_gallons = new Dec(false, 0n, -2);
