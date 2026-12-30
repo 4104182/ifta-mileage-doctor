@@ -6,14 +6,15 @@ and produces an IFTA quarterly return: fleet MPG, taxable gallons
 per state, net gallons after tax-paid fuel, and tax due or credit
 per state, with a grand total.
 
-Input formats (JSON):
+Input formats (JSON, or CSV for trips/fuel):
 
 * Trips: a list of {"state": "TX", "miles": 2400} objects, or an
   object with a "trips" list. Multiple entries for one state are
-  summed. Miles may be numbers or numeric strings.
+  summed. Miles may be numbers or numeric strings. A `.csv` file
+  with `state,miles` columns is also accepted.
 * Fuel: a list of {"state": "TX", "gallons": 280} objects, or an
   object with a "fuel" list. Multiple entries for one state are
-  summed.
+  summed. A `.csv` file with `state,gallons` columns is also accepted.
 * Rates: an object mapping state codes to rates, {"TX": 0.20}, or
   a list of {"state": "TX", "rate": 0.20} objects, or an object
   with a "rates" key holding either shape.
@@ -36,7 +37,7 @@ Rules:
   With --check that is a failure. A state with fuel purchases but
   no miles is an unaccounted fuel state, and --check fails on it.
 * Negative miles, gallons, or rates are bad input (exit 2), as are
-  missing files, invalid JSON, wrong shapes, and bad state codes.
+  missing files, invalid JSON/CSV, wrong shapes, and bad state codes.
 * Exit 0 is a report (or a passed check), 1 is a failed --check,
   2 is bad input. Bad input errors go to stderr.
 
@@ -45,12 +46,15 @@ Usage:
     python3 ifta_mileage_doctor.py examples/trips.json --fuel examples/fuel.json --rates examples/rates.json
     python3 ifta_mileage_doctor.py examples/trips.json --fuel examples/fuel.json --rates examples/rates.json --quarter 2026-Q3
     python3 ifta_mileage_doctor.py examples/trips.json --fuel examples/fuel.json --rates examples/rates.json --json
+    python3 ifta_mileage_doctor.py examples/trips.json --fuel examples/fuel.json --rates examples/rates.json --format csv
     python3 ifta_mileage_doctor.py examples/trips.json --fuel examples/fuel.json --rates examples/rates.json --check
     python3 ifta_mileage_doctor.py examples/trips.json --fuel examples/fuel.json --rates examples/rates.json --state TX
     cat examples/trips.json | python3 ifta_mileage_doctor.py - --fuel examples/fuel.json --rates examples/rates.json
 """
 
 import argparse
+import csv
+import io
 import json
 import sys
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
@@ -94,6 +98,63 @@ def parse_state(value, label):
     if len(code) != 2 or not code.isalpha():
         raise InputError(f"{label}: state must be a two-letter code, got {value!r}")
     return code
+
+
+def is_csv_path(path):
+    return isinstance(path, str) and path.strip().lower().endswith(".csv")
+
+
+def load_csv_totals(text, value_field, label):
+    if not text.strip():
+        raise InputError(f"{label}s: CSV input is empty")
+    try:
+        reader = csv.DictReader(io.StringIO(text))
+        if not reader.fieldnames:
+            raise InputError(f"{label}s: CSV is missing a header row")
+        header_map = {}
+        for name in reader.fieldnames:
+            if name is None:
+                continue
+            normalized = name.strip().lower()
+            if normalized in header_map:
+                raise InputError(f"{label}s: duplicate CSV column {normalized!r}")
+            header_map[normalized] = name
+        for required in ("state", value_field):
+            if required not in header_map:
+                raise InputError(f"{label}s: CSV missing required column '{required}'")
+        state_col = header_map["state"]
+        value_col = header_map[value_field]
+        totals = {}
+        for row_num, row in enumerate(reader, start=2):
+            if row is None:
+                continue
+            if all(v is None or not str(v).strip() for v in row.values()):
+                continue
+            row_label = f"{label} row {row_num}"
+            raw_state = row.get(state_col)
+            if raw_state is None or not str(raw_state).strip():
+                raise InputError(f"{row_label}: missing required field 'state'")
+            state = parse_state(str(raw_state), row_label)
+            row_label = f"{label} {state} (row {row_num})"
+            raw_value = row.get(value_col)
+            if raw_value is None or not str(raw_value).strip():
+                raise InputError(f"{row_label}: missing required field '{value_field}'")
+            amount = parse_decimal(str(raw_value), value_field, row_label)
+            if amount < 0:
+                raise InputError(
+                    f"{row_label}: {value_field} must not be negative: {raw_value!r}")
+            totals[state] = totals.get(state, Decimal("0")) + amount
+    except csv.Error as exc:
+        raise InputError(f"{label}s: invalid CSV: {exc}")
+    return totals
+
+
+def load_trips_csv(text):
+    return load_csv_totals(text, "miles", "trip")
+
+
+def load_fuel_csv(text):
+    return load_csv_totals(text, "gallons", "fuel purchase")
 
 
 def load_json_text(text, label):
@@ -256,6 +317,32 @@ def gallons_str(amount):
     return f"{amount:.2f}"
 
 
+def format_csv(result):
+    buf = io.StringIO()
+    writer = csv.writer(buf, lineterminator="\n")
+    writer.writerow([
+        "state",
+        "miles",
+        "taxable_gallons",
+        "tax_paid_gallons",
+        "net_gallons",
+        "rate",
+        "tax_due",
+    ])
+    for state in sorted(result["states"]):
+        entry = result["states"][state]
+        writer.writerow([
+            state,
+            gallons_str(entry["miles"]),
+            gallons_str(entry["taxable_gallons"]),
+            gallons_str(entry["tax_paid_gallons"]),
+            gallons_str(entry["net_gallons"]),
+            money_str(entry["rate"]) if entry["rate"] is not None else "",
+            money_str(entry["tax_due"]) if entry["tax_due"] is not None else "",
+        ])
+    return buf.getvalue()
+
+
 def format_text(result):
     lines = []
     title = "IFTA quarterly return"
@@ -357,23 +444,28 @@ def read_file(path, label):
 def parse_args(argv):
     parser = argparse.ArgumentParser(
         prog="ifta-mileage-doctor",
-        description="Build an IFTA quarterly return from trip, fuel, and rates JSON files.",
+        description="Build an IFTA quarterly return from trip, fuel, and rates files.",
     )
     parser.add_argument("input", nargs="?", default=None,
-                        help="Trips JSON file path, or '-' / omitted for stdin")
+                        help="Trips JSON or CSV file path, or '-' / omitted for stdin (JSON)")
     parser.add_argument("--fuel", required=True,
-                        help="Fuel purchases JSON file path (gallons by state)")
+                        help="Fuel purchases JSON or CSV file path (gallons by state)")
     parser.add_argument("--rates", required=True,
                         help="Rates JSON file path (tax rate per gallon by state)")
     parser.add_argument("--quarter", default=None,
                         help="Quarter label for the return, for example 2026-Q3")
     parser.add_argument("--json", action="store_true", help="Emit JSON instead of text")
+    parser.add_argument("--format", choices=["text", "json", "csv"], default=None,
+                        help="Output format: text (default), json, or csv")
     parser.add_argument("--check", action="store_true",
                         help="Exit 1 on a missing rate for a state with miles, "
                              "or on fuel purchased in a state with no miles")
     parser.add_argument("--state", default=None,
                         help="Only show this state in the report (two-letter code)")
     args = parser.parse_args(argv)
+    if args.json and args.format is not None and args.format != "json":
+        parser.error("--json conflicts with --format " + args.format)
+    args.format = "json" if args.json else (args.format or "text")
     if args.state is not None:
         try:
             args.state = parse_state(args.state, "--state")
@@ -387,12 +479,15 @@ def main(argv=None):
     try:
         if args.input is None or args.input == "-":
             trips_text = sys.stdin.read()
+            miles_by_state = load_trips(trips_text)
         else:
             trips_text = read_file(args.input, "trips")
+            miles_by_state = (load_trips_csv(trips_text)
+                              if is_csv_path(args.input) else load_trips(trips_text))
         fuel_text = read_file(args.fuel, "fuel")
         rates_text = read_file(args.rates, "rates")
-        miles_by_state = load_trips(trips_text)
-        gallons_by_state = load_fuel(fuel_text)
+        gallons_by_state = (load_fuel_csv(fuel_text)
+                            if is_csv_path(args.fuel) else load_fuel(fuel_text))
         rates_by_state = load_rates(rates_text)
         result = build_return(miles_by_state, gallons_by_state, rates_by_state,
                               quarter=args.quarter)
@@ -426,17 +521,19 @@ def main(argv=None):
                                         and entry["miles"] > 0 else [])
             display["unaccounted_fuel_states"] = (
                 [args.state] if entry["miles"] <= 0 and entry["tax_paid_gallons"] > 0 else [])
-    if args.json:
+    if args.format == "json":
         print(json.dumps(return_to_json(display), indent=2))
+    elif args.format == "csv":
+        print(format_csv(display), end="")
     else:
         print(format_text(display), end="")
     if args.check:
         reasons = check_reasons(result)
         if reasons:
-            if not args.json:
+            if args.format == "text":
                 print("CHECK FAILED: " + "; ".join(reasons))
             return 1
-        if not args.json:
+        if args.format == "text":
             print("CHECK PASSED: all states with miles have rates, "
                   "no fuel in states with no miles")
     return 0
