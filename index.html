@@ -372,6 +372,7 @@ function loadCsvTotals(text, valueField, label) {
   var headerMap = Object.create(null);
   for (var c = 0; c < header.length; c += 1) {
     var normalized = String(header[c]).trim().toLowerCase();
+    if (!normalized) { continue; }
     if (normalized in headerMap) {
       throw new InputError(label + "s: duplicate CSV column '" + normalized + "'");
     }

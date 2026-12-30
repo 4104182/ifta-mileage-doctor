@@ -119,3 +119,14 @@ test("supports mixed JSON trips with CSV fuel and vice versa", () => {
   const out2 = JSON.parse(core.runTool(csvTrips, { fuelText: jsonFuel, ratesText: rates, json: true }));
   assert.deepEqual(out2, out);
 });
+
+test("ignores multiple trailing empty CSV header columns", () => {
+  const core = loadCore();
+  const rates = '{"TX": 0.20}';
+  const trips = "state,miles,,\nTX,100,,\n";
+  const fuel = "state,gallons,, \nTX,10,, \n";
+  const out = JSON.parse(core.runTool(trips, { fuelText: fuel, ratesText: rates, json: true }));
+  assert.equal(out.fleet_mpg, "10.00");
+  assert.equal(out.total_miles, "100.00");
+  assert.equal(out.total_gallons, "10.00");
+});
