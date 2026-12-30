@@ -260,6 +260,42 @@ class TestCsvSupport(unittest.TestCase):
                 with self.assertRaises(InputError):
                     load_trips_csv(bad)
 
+    def test_load_csv_strips_utf8_bom(self):
+        self.assertEqual(load_trips_csv("\ufeffstate,miles\nTX,125.5\n"), {
+            "TX": Decimal("125.5"),
+        })
+        self.assertEqual(load_fuel_csv("\ufeffstate,gallons\nTX,25\n"), {
+            "TX": Decimal("25"),
+        })
+
+    def test_load_csv_skips_leading_blank_lines(self):
+        text = "\n  \nstate,miles\nTX,100\nOK,200\n"
+        self.assertEqual(load_trips_csv(text), {
+            "TX": Decimal("100"),
+            "OK": Decimal("200"),
+        })
+        with self.assertRaises(InputError) as ctx:
+            load_trips_csv("\n\nstate,miles\nTX,-5\n")
+        self.assertIn("row 4", str(ctx.exception))
+
+    def test_load_csv_rejects_unheadered_overflow_columns(self):
+        for bad in [
+            "state,miles\nTX,1,000\n",
+            "state,miles\nTX,100,extra\n",
+        ]:
+            with self.subTest(bad=bad):
+                with self.assertRaises(InputError) as ctx:
+                    load_trips_csv(bad)
+                self.assertIn("extra CSV column", str(ctx.exception))
+        # Trailing empty delimiter without extra data remains accepted.
+        self.assertEqual(load_trips_csv("state,miles\nTX,100,\n"), {
+            "TX": Decimal("100"),
+        })
+
+    def test_load_csv_allows_extra_named_columns(self):
+        text = "date,driver,state,miles\n2026-07-01,Alice,TX,250\n"
+        self.assertEqual(load_trips_csv(text), {"TX": Decimal("250")})
+
     def test_format_csv_output(self):
         output = format_csv(sample_return())
         rows = list(csv.DictReader(io.StringIO(output)))
@@ -337,6 +373,25 @@ class TestCli(unittest.TestCase):
         self.assertNotIn("CHECK FAILED", result.stdout)
         rows = list(csv.DictReader(io.StringIO(result.stdout)))
         self.assertEqual(len(rows), 4)
+
+    def test_cli_csv_bom_and_overflow_exit_codes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            trips_bom = Path(tmp) / "trips-bom.csv"
+            fuel_bom = Path(tmp) / "fuel-bom.csv"
+            trips_bom.write_text("\ufeffstate,miles\nTX,800\n", encoding="utf-8")
+            fuel_bom.write_text("\ufeffstate,gallons\nTX,100\n", encoding="utf-8")
+            ok = self.run_cli(str(trips_bom), "--fuel", str(fuel_bom),
+                              "--rates", "examples/rates.json", "--format", "csv")
+            self.assertEqual(ok.returncode, 0)
+            rows = list(csv.DictReader(io.StringIO(ok.stdout)))
+            self.assertEqual(rows[0]["miles"], "800.00")
+
+            trips_bad = Path(tmp) / "trips-bad.csv"
+            trips_bad.write_text("state,miles\nTX,1,000\n", encoding="utf-8")
+            bad = self.run_cli(str(trips_bad), "--fuel", str(fuel_bom),
+                               "--rates", "examples/rates.json")
+            self.assertEqual(bad.returncode, 2)
+            self.assertIn("extra CSV column", bad.stderr)
 
     def test_json_and_conflicting_format_exits_2(self):
         result = self.run_cli(*self.base_args(), "--json", "--format", "csv")

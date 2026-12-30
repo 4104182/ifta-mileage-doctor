@@ -109,10 +109,22 @@ def is_csv_path(path):
 
 
 def load_csv_totals(text, value_field, label):
+    if text.startswith("\ufeff"):
+        text = text[1:]
     if not text.strip():
         raise InputError(f"{label}s: CSV input is empty")
+    # Skip leading blank lines while preserving 1-based row numbers in errors.
+    offset = 0
+    stream = text
+    while True:
+        nl = stream.find("\n")
+        head = stream if nl == -1 else stream[:nl]
+        if head.strip():
+            break
+        offset += 1
+        stream = "" if nl == -1 else stream[nl + 1:]
     try:
-        reader = csv.DictReader(io.StringIO(text))
+        reader = csv.DictReader(io.StringIO(stream))
         if not reader.fieldnames:
             raise InputError(f"{label}s: CSV is missing a header row")
         header_map = {}
@@ -129,9 +141,15 @@ def load_csv_totals(text, value_field, label):
         state_col = header_map["state"]
         value_col = header_map[value_field]
         totals = {}
-        for row_num, row in enumerate(reader, start=2):
+        for row_num, row in enumerate(reader, start=offset + 2):
             if row is None:
                 continue
+            extra = row.get(None)
+            if extra and any(str(v).strip() for v in extra):
+                raise InputError(
+                    f"{label} row {row_num}: unexpected extra CSV column(s); "
+                    "quote values containing commas"
+                )
             if all(v is None or not str(v).strip() for v in row.values()):
                 continue
             row_label = f"{label} row {row_num}"
