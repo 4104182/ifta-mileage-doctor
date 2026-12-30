@@ -127,7 +127,11 @@ python3 ifta_mileage_doctor.py examples/trips.json --fuel examples/fuel.json --r
 ```
 
 Show one state only (fleet MPG stays fleet-wide, since taxable
-gallons are computed from it):
+gallons are computed from it). If the selected code has no entries, the
+filtered mileage and fuel totals are zero and there are no state rows;
+the text report still shows the actual fleet-wide MPG denominator. JSON
+retains the same fields: `fleet_mpg` is fleet-wide, while the displayed
+mileage/fuel totals and state rows follow the selection.
 
 ```bash
 python3 ifta_mileage_doctor.py examples/trips.json --fuel examples/fuel.json --rates examples/rates.json --quarter 2026-Q3 --state TX
