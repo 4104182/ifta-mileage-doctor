@@ -57,7 +57,7 @@ import csv
 import io
 import json
 import sys
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from decimal import Decimal, DecimalException, InvalidOperation, ROUND_HALF_UP
 
 __version__ = "1.0.0"
 
@@ -73,7 +73,9 @@ class InputError(ValueError):
 def parse_decimal(value, field, label):
     if isinstance(value, bool):
         raise InputError(f"{label}: {field} must be a number, got {value!r}")
-    if isinstance(value, (int, float)):
+    if isinstance(value, Decimal):
+        amount = value
+    elif isinstance(value, (int, float)):
         try:
             amount = Decimal(str(value))
         except InvalidOperation:
@@ -88,6 +90,8 @@ def parse_decimal(value, field, label):
             raise InputError(f"{label}: {field} is not a valid number: {value!r}")
     else:
         raise InputError(f"{label}: {field} must be a number, got {value!r}")
+    if not amount.is_finite():
+        raise InputError(f"{label}: {field} must be finite")
     return amount
 
 
@@ -158,10 +162,29 @@ def load_fuel_csv(text):
 
 
 def load_json_text(text, label):
+    def unique_members(pairs):
+        result = {}
+        for name, value in pairs:
+            if name in result:
+                raise InputError(f"{label}: duplicate JSON object member")
+            result[name] = value
+        return result
+
+    def reject_constant(_):
+        raise InputError(f"{label}: non-finite JSON number")
+
     try:
-        return json.loads(text)
+        # Retain decimal tokens directly instead of first rounding through float.
+        return json.loads(text, parse_float=Decimal, parse_constant=reject_constant,
+                          object_pairs_hook=unique_members)
+    except InputError:
+        raise
     except json.JSONDecodeError as exc:
-        raise InputError(f"{label}: invalid JSON: {exc}")
+        raise InputError(f"{label}: invalid JSON: {exc}") from exc
+    except DecimalException as exc:
+        raise InputError(f"{label}: invalid JSON number") from exc
+    except (ValueError, RecursionError) as exc:
+        raise InputError(f"{label}: JSON exceeds supported number or nesting limits") from exc
 
 
 def extract_list(data, key, label):
@@ -228,6 +251,8 @@ def load_rates(text):
         items = data.items()
         for state_raw, rate_raw in items:
             state = parse_state(state_raw, "rates")
+            if state in rates:
+                raise InputError(f"rates: duplicate normalized state code {state}")
             rate = parse_decimal(rate_raw, "rate", f"rate {state}")
             if rate < 0:
                 raise InputError(f"rate {state}: rate must not be negative: {rate_raw!r}")
@@ -241,6 +266,8 @@ def load_rates(text):
             if "state" not in raw:
                 raise InputError(f"{label}: missing required field 'state'")
             state = parse_state(raw["state"], label)
+            if state in rates:
+                raise InputError(f"rates: duplicate normalized state code {state}")
             label = f"rate {state} (entry {index})"
             if "rate" not in raw:
                 raise InputError(f"{label}: missing required field 'rate'")
@@ -437,8 +464,22 @@ def read_file(path, label):
     try:
         with open(path, "r", encoding="utf-8") as handle:
             return handle.read()
+    except UnicodeError as exc:
+        raise InputError(f"cannot read {label} file {path}: expected UTF-8 text") from exc
     except OSError as exc:
-        raise InputError(f"cannot read {label} file {path}: {exc.strerror or exc}")
+        raise InputError(f"cannot read {label} file {path}: {exc.strerror or exc}") from exc
+
+
+def read_trips_stdin():
+    # Use strict UTF-8 even when the ambient stdin text decoder is permissive.
+    try:
+        stream = sys.stdin
+        raw = stream.buffer.read() if hasattr(stream, "buffer") else stream.read()
+        return raw.decode("utf-8") if isinstance(raw, bytes) else raw
+    except UnicodeError as exc:
+        raise InputError("cannot read trips stdin: expected UTF-8 text") from exc
+    except OSError as exc:
+        raise InputError(f"cannot read trips stdin: {exc.strerror or exc}") from exc
 
 
 def parse_args(argv):
@@ -478,7 +519,7 @@ def main(argv=None):
     args = parse_args(argv)
     try:
         if args.input is None or args.input == "-":
-            trips_text = sys.stdin.read()
+            trips_text = read_trips_stdin()
             miles_by_state = load_trips(trips_text)
         else:
             trips_text = read_file(args.input, "trips")
@@ -493,6 +534,9 @@ def main(argv=None):
                               quarter=args.quarter)
     except InputError as exc:
         print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except DecimalException:
+        print("error: numeric input exceeds supported arithmetic limits", file=sys.stderr)
         return 2
     display = result
     if args.state is not None:

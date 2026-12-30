@@ -40,8 +40,16 @@ python3 -m ifta_mileage_doctor examples/trips.json --fuel examples/fuel.json --r
 Three JSON files. Trips and fuel accept a list, or an object with a
 `trips` or `fuel` list. Rates accept an object mapping state codes
 to rates, a list of rate objects, or an object with a `rates` key
-holding either shape. Multiple entries for one state are summed.
+holding either shape.
 Miles, gallons, and rates may be numbers or numeric strings.
+Input files and piped trips must be UTF-8 JSON. Numeric values must be finite;
+JSON decimal tokens are parsed directly as `Decimal`, without first passing
+through binary floating point. This preserves the decoded tokens; the existing
+Decimal arithmetic and its context are unchanged, so this is not a guarantee of
+arbitrary-precision totals or tax validity. Duplicate decoded JSON object member names are
+rejected. Multiple trip or fuel entries for the same normalized state code are
+still summed, but each normalized state code must have at most one rate entry.
+These rejected inputs exit with status 2 rather than producing a report.
 
 Trips (`examples/trips.json`):
 
