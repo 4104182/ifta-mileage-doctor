@@ -239,7 +239,10 @@ function parseDecimal(value, field, label) {
   if (typeof value === "boolean") {
     throw new InputError(label + ": " + field + " must be a number, got " + pyRepr(value));
   }
-  if (typeof value === "number") { return Dec.parse(String(value)); }
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) { throw new InputError(label + ": " + field + " is outside the supported finite number range"); }
+    return Dec.parse(String(value));
+  }
   if (typeof value === "string") {
     var text = value.trim();
     if (!text) { throw new InputError(label + ": " + field + " must not be empty"); }
@@ -329,6 +332,9 @@ function loadRates(text) {
   if (data !== null && typeof data === "object" && !Array.isArray(data)) {
     Object.keys(data).forEach(function (stateRaw) {
       var state = parseState(stateRaw, "rates");
+      if (Object.prototype.hasOwnProperty.call(rates, state)) {
+        throw new InputError("rates: duplicate normalized state code " + state);
+      }
       var rate = parseDecimal(data[stateRaw], "rate", "rate " + state);
       if (rate.cmp(Dec.ZERO) < 0) {
         throw new InputError("rate " + state + ": rate must not be negative: " + pyRepr(data[stateRaw]));
@@ -345,6 +351,9 @@ function loadRates(text) {
       }
       if (!("state" in raw)) { throw new InputError(label + ": missing required field 'state'"); }
       var state = parseState(raw.state, label);
+      if (Object.prototype.hasOwnProperty.call(rates, state)) {
+        throw new InputError("rates: duplicate normalized state code " + state);
+      }
       label = "rate " + state + " (entry " + index + ")";
       if (!("rate" in raw)) { throw new InputError(label + ": missing required field 'rate'"); }
       var rate = parseDecimal(raw.rate, "rate", label);

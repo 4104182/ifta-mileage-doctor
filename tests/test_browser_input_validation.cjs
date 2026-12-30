@@ -1,0 +1,60 @@
+"use strict";
+const {readFileSync} = require("node:fs");
+const {join} = require("node:path");
+const vm = require("node:vm");
+const assert = require("node:assert/strict");
+const {test} = require("node:test");
+
+// Pure browser-core input validation, with intentionally fictional labels.
+// No real rates or tax computation assertions are used.
+const html=readFileSync(process.env.IFTA_HTML || join(__dirname,"..","index.html"),"utf8");
+const core=html.match(/<script id="core">([\s\S]*?)<\/script>/)[1];
+const context=vm.createContext({window:{}});
+vm.runInContext(core,context);
+const run=(overrides={})=>{
+  const options={fuelText:'[{"state":"AA","gallons":5},{"state":"BB","gallons":5}]',
+    ratesText:'{"AA":"0.1","BB":"0.2"}',json:true,...overrides};
+  const trips=overrides.tripsText || '[{"state":"AA","miles":20},{"state":"BB","miles":30}]';
+  return context.window.runTool(trips,options);
+};
+for(const [name,rates] of [
+ ["map folded",'{"AA":"0.1"," aa ":"0.2","BB":"0.3"}'],
+ ["map folded escape",'{"aa":"0.1","\\u0041A":"0.2","BB":"0.3"}'],
+ ["wrapped map",'{"rates":{" aa ":"0.1","AA":"0.2"}}'],
+ ["list exact",'[{"state":"AA","rate":"0.1"},{"state":"AA","rate":"0.1"}]'],
+ ["list folded",'[{"state":"aa","rate":"0.1"},{"state":" AA ","rate":"0.2"}]'],
+ ["wrapped list",'{"rates":[{"state":"AA","rate":"0.1"},{"state":"aa","rate":"0.2"}]}']
+]) {
+ test("reject ambiguous normalized labels: "+name,()=>{
+  assert.equal(run({ratesText:rates}),"error: rates: duplicate normalized state code AA\n");
+ });
+}
+for(const [name,overrides] of [
+ ["trips overflow",{tripsText:'[{"state":"AA","miles":1e309}]'}],
+ ["fuel overflow",{fuelText:'[{"state":"AA","gallons":-1e309}]'}],
+ ["map overflow",{ratesText:'{"AA":1e309,"BB":"0.2"}'}],
+ ["list overflow",{ratesText:'[{"state":"AA","rate":-1e309},{"state":"BB","rate":"0.2"}]'}]
+]) {
+ test("unsupported numeric range returns input error: "+name,()=>{
+  let result;
+  assert.doesNotThrow(()=>{result=run(overrides);});
+  assert.match(result,/^error: .+ is outside the supported finite number range\n$/);
+ });
+}
+for (const number of ["NaN","Infinity","-Infinity"]) {
+ test("existing nonfinite string rejection retained: "+number,()=>{
+  assert.match(run({tripsText:JSON.stringify([{state:"AA",miles:number}])}),/^error: .+ is not a valid number:/);
+ });
+}
+test("valid normalized labels in a map or list remain accepted",()=>{
+  const map=run({ratesText:'{" aa ":"0.1","Bb":"0.2"}'});
+  const list=run({ratesText:'[{"state":"AA","rate":"0.1"},{"state":" bb ","rate":"0.2"}]'});
+  assert.ok(!map.startsWith("error:")); assert.equal(list,map);
+});
+test("repeated trip and fuel labels remain valid inputs",()=>{
+  const result=run({
+    tripsText:'[{"state":"aa","miles":"10"},{"state":" AA ","miles":"10"},{"state":"BB","miles":"30"}]',
+    fuelText:'[{"state":"AA","gallons":"2"},{"state":" aa ","gallons":"3"},{"state":"BB","gallons":"5"}]'
+  });
+  assert.ok(!result.startsWith("error:")); assert.equal(result,run());
+});
