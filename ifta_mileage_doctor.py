@@ -498,6 +498,8 @@ def main(argv=None):
     if args.state is not None:
         if args.state not in result["states"]:
             display = dict(result)
+            display["fleet_total_miles"] = result["total_miles"]
+            display["fleet_total_gallons"] = result["total_gallons"]
             display["states"] = {}
             display["total_miles"] = Decimal("0.00")
             display["total_gallons"] = Decimal("0.00")
