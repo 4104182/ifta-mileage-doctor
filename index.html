@@ -28,6 +28,7 @@
   .secondary { background: #eef2f7; color: #0b1f3a; border: 1px solid #c8d2de; }
   .secondary:hover { background: #e2eaf3; }
   #download { background: #d4a72c; color: #0b1f3a; font-weight: 600; }
+  button:disabled { opacity: .6; cursor: not-allowed; }
   pre { background: #0b1f3a; color: #e8eef6; padding: 16px; border-radius: 8px; overflow-x: auto; font-size: 13px; line-height: 1.5; min-height: 60px; white-space: pre; }
   footer { max-width: 960px; margin: 0 auto 30px; padding: 0 16px; color: #5a6a7d; font-size: 13px; text-align: center; }
   footer a { color: #0b1f3a; }
@@ -68,7 +69,7 @@
     <div class="buttons">
       <button id="run" type="button">Run</button>
       <button id="sample" type="button" class="secondary">Load sample</button>
-      <button id="download" type="button">Download report</button>
+      <button id="download" type="button" disabled>Download report</button>
     </div>
     <pre id="output">Your IFTA return will appear here.</pre>
   </div>
@@ -577,33 +578,121 @@ var SAMPLE_RATES = `{"AZ":0.26,"NM":0.21,"OK":0.19,"TX":0.2}`;
 var inputEl = document.getElementById("input");
 var fuelEl = document.getElementById("fuel");
 var ratesEl = document.getElementById("rates");
+var fileEl = document.getElementById("file");
+var quarterEl = document.getElementById("quarter");
+var stateEl = document.getElementById("state");
+var checkEl = document.getElementById("check");
+var jsonEl = document.getElementById("json");
 var outputEl = document.getElementById("output");
-document.getElementById("file").addEventListener("change", function (ev) {
+var runEl = document.getElementById("run");
+var downloadEl = document.getElementById("download");
+var reportText = null;
+var reportInputs = null;
+var fileRevision = 0;
+var filePending = false;
+var needsRun = "Inputs changed. Run to create a new report.";
+function inputSnapshot() {
+  return JSON.stringify([inputEl.value, fuelEl.value, ratesEl.value,
+    quarterEl.value, stateEl.value, checkEl.checked, jsonEl.checked]);
+}
+function invalidateReport(message) {
+  reportText = null;
+  reportInputs = null;
+  downloadEl.disabled = true;
+  outputEl.textContent = message;
+}
+function cancelFileRead() {
+  fileRevision += 1;
+  filePending = false;
+  runEl.disabled = false;
+  fileEl.value = "";
+}
+function onTripsEdit() {
+  cancelFileRead();
+  invalidateReport(needsRun);
+}
+inputEl.addEventListener("input", onTripsEdit);
+inputEl.addEventListener("change", onTripsEdit);
+[fuelEl, ratesEl, quarterEl, stateEl, checkEl, jsonEl].forEach(function (element) {
+  function change() {
+    invalidateReport(filePending ? "Reading trips file…" : needsRun);
+  }
+  element.addEventListener("input", change);
+  element.addEventListener("change", change);
+});
+fileEl.addEventListener("change", function (ev) {
   var f = ev.target.files[0];
-  if (!f) { return; }
-  var reader = new FileReader();
-  reader.onload = function () { inputEl.value = String(reader.result); };
-  reader.readAsText(f);
+  if (!f) {
+    if (filePending) {
+      cancelFileRead();
+      invalidateReport("File read cancelled. Paste trips JSON or select a file.");
+    }
+    return;
+  }
+  var revision = ++fileRevision;
+  filePending = true;
+  runEl.disabled = true;
+  inputEl.value = "";
+  invalidateReport("Reading trips file…");
+  function failed() {
+    if (revision !== fileRevision || !filePending) { return; }
+    cancelFileRead();
+    invalidateReport("Could not read trips file. Paste trips JSON or select a file.");
+  }
+  try {
+    var reader = new FileReader();
+    reader.onload = function () {
+      if (revision !== fileRevision || !filePending) { return; }
+      filePending = false;
+      runEl.disabled = false;
+      inputEl.value = String(reader.result);
+      invalidateReport(needsRun);
+    };
+    reader.onerror = failed;
+    reader.onabort = failed;
+    reader.readAsText(f);
+  } catch (_) { failed(); }
 });
 function loadSample() {
+  cancelFileRead();
   inputEl.value = SAMPLE_TRIPS;
   fuelEl.value = SAMPLE_FUEL;
   ratesEl.value = SAMPLE_RATES;
+  invalidateReport(needsRun);
 }
 document.getElementById("sample").addEventListener("click", loadSample);
-document.getElementById("run").addEventListener("click", function () {
-  var report = window.runTool(inputEl.value, {
-    fuelText: fuelEl.value,
-    ratesText: ratesEl.value,
-    quarter: document.getElementById("quarter").value || "",
-    state: document.getElementById("state").value || "",
-    check: document.getElementById("check").checked,
-    json: document.getElementById("json").checked
-  });
+runEl.addEventListener("click", function () {
+  if (filePending) { return; }
+  reportText = null;
+  reportInputs = null;
+  downloadEl.disabled = true;
+  var report;
+  try {
+    report = window.runTool(inputEl.value, {
+      fuelText: fuelEl.value,
+      ratesText: ratesEl.value,
+      quarter: quarterEl.value || "",
+      state: stateEl.value || "",
+      check: checkEl.checked,
+      json: jsonEl.checked
+    });
+  } catch (_) {
+    invalidateReport("Could not create a report from these inputs.");
+    return;
+  }
   outputEl.textContent = report.replace(/\n$/, "");
+  if (!report || report.startsWith("error: ")) { return; }
+  reportText = report;
+  reportInputs = inputSnapshot();
+  downloadEl.disabled = false;
 });
-document.getElementById("download").addEventListener("click", function () {
-  var blob = new Blob([outputEl.textContent + "\n"], { type: "text/plain" });
+downloadEl.addEventListener("click", function () {
+  if (filePending || reportText === null) { return; }
+  if (reportInputs !== inputSnapshot()) {
+    invalidateReport(needsRun);
+    return;
+  }
+  var blob = new Blob([reportText], { type: "text/plain" });
   var a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = "ifta-mileage-doctor-report.txt";
