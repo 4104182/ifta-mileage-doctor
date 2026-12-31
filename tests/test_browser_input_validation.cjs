@@ -227,3 +227,10 @@ test("parseState matches Python str.strip() on U+FEFF and U+0085", () => {
   const ok = run({ tripsText: JSON.stringify([{ state: "\u0085AA", miles: 20 }, { state: "BB", miles: 30 }]) });
   assert.equal(JSON.parse(ok).total_miles, "50.00");
 });
+
+test("quarter and state filter match Python str.strip() on U+FEFF and U+0085", () => {
+  assert.equal(JSON.parse(run({ quarter: "\u0085" })).quarter, null);
+  assert.equal(JSON.parse(run({ quarter: "\ufeff2026-Q3" })).quarter, "\ufeff2026-Q3");
+  assert.match(run({ state: "\ufeff" }), /^error: --state: state must be a two-letter code/);
+  assert.equal(JSON.parse(run({ state: "\u0085AA" })).total_miles, "20.00");
+});

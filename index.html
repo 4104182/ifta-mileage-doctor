@@ -217,8 +217,13 @@
    quantize supports ROUND_HALF_UP and ROUND_HALF_EVEN. */
 function Dec(neg, coef, exp) { this.neg = neg; this.coef = coef; this.exp = exp; }
 Dec.ZERO = new Dec(false, 0n, 0);
+var PY_WS_TRIM_RE = /^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$/g;
+function pyTrim(value) {
+  return value.replace(PY_WS_TRIM_RE, "");
+}
+
 Dec.parse = function (text) {
-  var s = String(text).trim().replace(/_/g, "");
+  var s = pyTrim(String(text)).replace(/_/g, "");
   var neg = false;
   if (s.charAt(0) === "+") { s = s.slice(1); }
   else if (s.charAt(0) === "-") { neg = true; s = s.slice(1); }
@@ -376,11 +381,6 @@ function typeName(v) {
   if (typeof v === "boolean") { return "bool"; }
   if (typeof v === "string") { return "str"; }
   return "float";
-}
-
-var PY_WS_TRIM_RE = /^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$/g;
-function pyTrim(value) {
-  return value.replace(PY_WS_TRIM_RE, "");
 }
 
 function parseDecimal(value, field, label) {
@@ -799,7 +799,7 @@ function buildReturn(milesByState, gallonsByState, ratesByState, quarter) {
     totalNet = totalNet.add(e.net_gallons);
   });
   return {
-    quarter: (typeof quarter === "string" ? quarter.trim() : quarter) || null,
+    quarter: (typeof quarter === "string" ? pyTrim(quarter) : quarter) || null,
     total_miles: totalMiles,
     total_gallons: totalGallons,
     fleet_mpg: mpg,
@@ -957,7 +957,7 @@ function computeDisplayResult(inputText, options) {
   var ratesByState = loadRates(options.ratesText || "");
   var result = buildReturn(milesByState, gallonsByState, ratesByState, options.quarter || null);
   var display = result;
-  var stateFilter = (options.state || "").trim();
+  var stateFilter = pyTrim(options.state || "");
   if (stateFilter) {
     var code = parseState(stateFilter, "--state");
     display = Object.assign({}, result);
