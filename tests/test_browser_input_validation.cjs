@@ -218,3 +218,12 @@ test("rejects BOM-prefixed numeric strings matching Python CLI", () => {
   const out = run({ tripsText: JSON.stringify([{ state: "AA", miles: "\ufeff10" }, { state: "BB", miles: 30 }]) });
   assert.match(out, /^error: .*miles is not a valid number/);
 });
+
+test("parseState matches Python str.strip() on U+FEFF and U+0085", () => {
+  for (const bad of ["\ufeffAA", "AA\ufeff", "\ufeff AA"]) {
+    const out = run({ tripsText: JSON.stringify([{ state: bad, miles: 20 }, { state: "BB", miles: 30 }]) });
+    assert.match(out, /^error: .*state must be a two-letter code/);
+  }
+  const ok = run({ tripsText: JSON.stringify([{ state: "\u0085AA", miles: 20 }, { state: "BB", miles: 30 }]) });
+  assert.equal(JSON.parse(ok).total_miles, "50.00");
+});

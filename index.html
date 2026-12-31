@@ -378,6 +378,11 @@ function typeName(v) {
   return "float";
 }
 
+var PY_WS_TRIM_RE = /^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$/g;
+function pyTrim(value) {
+  return value.replace(PY_WS_TRIM_RE, "");
+}
+
 function parseDecimal(value, field, label) {
   if (typeof value === "boolean") {
     throw new InputError(label + ": " + field + " must be a number, got " + pyRepr(value));
@@ -387,7 +392,7 @@ function parseDecimal(value, field, label) {
     return Dec.parse(String(value));
   }
   if (typeof value === "string") {
-    var text = value.replace(/^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$/g, "");
+    var text = pyTrim(value);
     if (!text) { throw new InputError(label + ": " + field + " must not be empty"); }
     if (!Dec.isValidText(text)) {
       throw new InputError(label + ": " + field + " is not a valid number: " + pyRepr(value));
@@ -398,10 +403,10 @@ function parseDecimal(value, field, label) {
 }
 
 function parseState(value, label) {
-  if (typeof value !== "string" || !value.trim()) {
+  var raw = typeof value === "string" ? pyTrim(value) : "";
+  if (!raw) {
     throw new InputError(label + ": state must be a two-letter code, got " + pyRepr(value));
   }
-  var raw = value.trim();
   if (raw.length !== 2 || !/^[A-Za-z]+$/.test(raw)) {
     throw new InputError(label + ": state must be a two-letter code, got " + pyRepr(value));
   }
