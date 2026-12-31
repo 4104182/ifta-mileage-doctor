@@ -565,3 +565,11 @@ test("KPI summary strip lists unaccounted fuel states with unknown tax alongside
   assert.equal(h.els["kpi-tax"].textContent, "n/a");
   assert.equal(h.els["kpi-tax-note"].textContent, "Missing rate: OK");
 });
+
+test("state filter input does not truncate pasted whitespace or invalid codes via maxlength", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  assert.match(html, /<input type="text" id="state" placeholder="TX">/);
+  assert.doesNotMatch(html, /id="state"[^>]*maxlength=/);
+});
