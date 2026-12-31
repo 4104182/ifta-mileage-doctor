@@ -1366,6 +1366,10 @@ function setCopyFeedback(label, gen) {
   } else {
     setStatus(copyStatusEl, "");
   }
+  if (copyResetTimer !== null) {
+    if (typeof clearTimeout === "function") { clearTimeout(copyResetTimer); }
+    copyResetTimer = null;
+  }
   if (typeof setTimeout === "function") {
     copyResetTimer = setTimeout(function () {
       if (gen !== copyGeneration) { return; }
