@@ -539,3 +539,16 @@ test("loader.cancel resets dragDepth so drag-active cannot get stuck", () => {
   assert.match(match[0], /cancel:\s*function\s*\(\)\s*\{[\s\S]*?loader\.dragDepth\s*=\s*0;/);
   assert.doesNotMatch(match[0], /\bvar dragDepth\b/);
 });
+
+test("toggling raw-csv invalidates stale report when inputs changed without event", () => {
+  const h = loadApp();
+  h.els.run.dispatch("click");
+  assert.equal(h.els["download-csv"].disabled, false);
+  h.els.quarter.value = "2099-Q4";
+  h.els["raw-csv"].checked = true;
+  h.els["raw-csv"].dispatch("change");
+  assert.equal(h.els["download-csv"].disabled, true);
+  assert.equal(h.els.download.disabled, true);
+  assert.equal(h.els.copy.disabled, true);
+  assert.equal(h.els.output.textContent, "Inputs changed. Run to create a new report.");
+});
