@@ -53,6 +53,17 @@
   .preview-box { margin-top: 14px; border: 1px solid #d5dde7; border-radius: 8px; background: #f8fafd; padding: 8px 12px; }
   .preview-box summary { cursor: pointer; font-weight: 600; font-size: 13px; color: #0b1f3a; padding: 4px 0; }
   .preview-box pre { margin: 8px 0 4px; background: #14263f; min-height: 44px; font-size: 12px; }
+  .summary-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 14px 0 10px; }
+  .summary-strip[hidden] { display: none; }
+  .kpi-card { background: #f8fafd; border: 1px solid #d5dde7; border-radius: 10px; padding: 10px 12px; }
+  .kpi-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: #5a6a7d; }
+  .kpi-value { font-size: 19px; font-weight: 700; color: #0b1f3a; margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .kpi-value.credit { color: #116b3d; }
+  .kpi-value.due { color: #8c2d19; }
+  .kpi-sub { font-size: 11px; color: #5a6a7d; margin-top: 2px; }
+  .check-badge { display: inline-block; margin-top: 4px; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+  .check-badge.pass { background: #e3f5ec; color: #116b3d; }
+  .check-badge.fail { background: #fdeae6; color: #8c2d19; }
 </style>
 </head>
 <body>
@@ -83,7 +94,7 @@
       </div>
     </div>
     <label for="fuel">Fuel JSON or CSV (gallons by state)</label>
-    <textarea id="fuel"></textarea>
+    <textarea id="fuel" placeholder="Paste fuel JSON or CSV (state,gallons) here, or drop a file above."></textarea>
     <label for="rates-file">Rates JSON file <span class="hint">(or paste rates JSON below)</span></label>
     <div class="dropzone" id="rates-file-dropzone" data-dropzone="rates">
       <input type="file" id="rates-file" accept=".json,application/json" aria-describedby="rates-file-hint rates-file-status">
@@ -93,7 +104,7 @@
       </div>
     </div>
     <label for="rates">Rates JSON (tax rate per gallon by state)</label>
-    <textarea id="rates"></textarea>
+    <textarea id="rates" placeholder="Paste rates JSON (e.g. {&quot;TX&quot;: 0.20}) here, or drop a file above."></textarea>
     <div class="row">
       <div>
         <label for="quarter">Quarter label <span class="hint">(optional, CLI --quarter)</span></label>
@@ -117,6 +128,28 @@
       <button id="download-csv" type="button" class="secondary" disabled>Download CSV</button>
     </div>
     <p class="shortcut-hint">Tip: press <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (or <kbd>⌘</kbd>+<kbd>Enter</kbd>) inside any field to run.</p>
+    <div id="summary-strip" class="summary-strip" role="region" aria-label="Return summary" hidden>
+      <div class="kpi-card">
+        <div class="kpi-label">Fleet MPG</div>
+        <div class="kpi-value" id="kpi-mpg">—</div>
+        <div class="kpi-sub" id="kpi-quarter"></div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Miles</div>
+        <div class="kpi-value" id="kpi-miles">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Fuel</div>
+        <div class="kpi-value" id="kpi-gallons">—</div>
+        <div class="kpi-sub">gallons</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Grand Total Tax</div>
+        <div class="kpi-value" id="kpi-tax">—</div>
+        <div class="kpi-sub" id="kpi-tax-note"></div>
+        <span class="check-badge" id="check-badge" hidden></span>
+      </div>
+    </div>
     <pre id="output" aria-live="polite">Your IFTA return will appear here.</pre>
     <details id="csv-preview-details" class="preview-box" hidden>
       <summary>CSV summary export preview</summary>
@@ -877,6 +910,14 @@ var jsonEl = document.getElementById("json");
 var outputEl = document.getElementById("output");
 var csvPreviewDetailsEl = document.getElementById("csv-preview-details");
 var csvPreviewEl = document.getElementById("csv-preview");
+var summaryStripEl = document.getElementById("summary-strip");
+var kpiMpgEl = document.getElementById("kpi-mpg");
+var kpiQuarterEl = document.getElementById("kpi-quarter");
+var kpiMilesEl = document.getElementById("kpi-miles");
+var kpiGallonsEl = document.getElementById("kpi-gallons");
+var kpiTaxEl = document.getElementById("kpi-tax");
+var kpiTaxNoteEl = document.getElementById("kpi-tax-note");
+var checkBadgeEl = document.getElementById("check-badge");
 var runEl = document.getElementById("run");
 var resetEl = document.getElementById("reset");
 var copyEl = document.getElementById("copy");
@@ -909,6 +950,74 @@ function updateCsvPreview(csv) {
     if (!csv) { csvPreviewDetailsEl.open = false; }
   }
 }
+function updateSummaryStrip(summary, checkEnabled) {
+  if (!summaryStripEl) { return; }
+  if (!summary) {
+    summaryStripEl.hidden = true;
+    setStatus(kpiMpgEl, "—");
+    setStatus(kpiQuarterEl, "");
+    setStatus(kpiMilesEl, "—");
+    setStatus(kpiGallonsEl, "—");
+    setStatus(kpiTaxEl, "—");
+    if (kpiTaxEl && kpiTaxEl.classList) {
+      kpiTaxEl.classList.remove("credit");
+      kpiTaxEl.classList.remove("due");
+    }
+    setStatus(kpiTaxNoteEl, "");
+    if (checkBadgeEl) {
+      checkBadgeEl.hidden = true;
+      checkBadgeEl.textContent = "";
+      if (checkBadgeEl.classList) {
+        checkBadgeEl.classList.remove("pass");
+        checkBadgeEl.classList.remove("fail");
+      }
+    }
+    return;
+  }
+  setStatus(kpiMpgEl, summary.fleet_mpg || "—");
+  setStatus(kpiQuarterEl, summary.quarter ? summary.quarter : "");
+  setStatus(kpiMilesEl, summary.total_miles || "—");
+  setStatus(kpiGallonsEl, summary.total_gallons || "—");
+  if (kpiTaxEl && kpiTaxEl.classList) {
+    kpiTaxEl.classList.remove("credit");
+    kpiTaxEl.classList.remove("due");
+  }
+  var rawTax = summary.grand_total_tax;
+  if (rawTax === null || rawTax === undefined) {
+    setStatus(kpiTaxEl, "n/a");
+    var missing = Array.isArray(summary.missing_rates) ? summary.missing_rates : [];
+    setStatus(kpiTaxNoteEl, missing.length ? ("Missing rate: " + missing.join(", ")) : "Rate required");
+  } else {
+    var taxStr = String(rawTax);
+    if (taxStr.charAt(0) === "-") {
+      setStatus(kpiTaxEl, taxStr);
+      if (kpiTaxEl && kpiTaxEl.classList) { kpiTaxEl.classList.add("credit"); }
+      setStatus(kpiTaxNoteEl, "Credit of " + taxStr.slice(1));
+    } else {
+      setStatus(kpiTaxEl, taxStr);
+      if (Number(taxStr) > 0 && kpiTaxEl && kpiTaxEl.classList) { kpiTaxEl.classList.add("due"); }
+      setStatus(kpiTaxNoteEl, Number(taxStr) > 0 ? "Tax due" : "Balanced");
+    }
+  }
+  if (checkBadgeEl) {
+    if (checkBadgeEl.classList) {
+      checkBadgeEl.classList.remove("pass");
+      checkBadgeEl.classList.remove("fail");
+    }
+    if (checkEnabled) {
+      var hasMissing = Array.isArray(summary.missing_rates) && summary.missing_rates.length > 0;
+      var hasUnacc = Array.isArray(summary.unaccounted_fuel_states) && summary.unaccounted_fuel_states.length > 0;
+      var passed = !hasMissing && !hasUnacc;
+      checkBadgeEl.textContent = passed ? "CHECK PASSED" : "CHECK FAILED";
+      if (checkBadgeEl.classList) { checkBadgeEl.classList.add(passed ? "pass" : "fail"); }
+      checkBadgeEl.hidden = false;
+    } else {
+      checkBadgeEl.hidden = true;
+      checkBadgeEl.textContent = "";
+    }
+  }
+  summaryStripEl.hidden = false;
+}
 function inputSnapshot() {
   return JSON.stringify([inputEl.value, fuelEl.value, ratesEl.value,
     quarterEl.value, stateEl.value, checkEl.checked, jsonEl.checked]);
@@ -923,6 +1032,7 @@ function invalidateReport(message) {
   if (copyEl) { copyEl.disabled = true; }
   resetCopyLabel();
   updateCsvPreview(null);
+  updateSummaryStrip(null, false);
   outputEl.textContent = message;
 }
 function isAnyFilePending() {
@@ -1043,8 +1153,8 @@ function attachFileLoader(fileInput, textArea, dropzoneEl, statusEl, readingMsg,
 attachFileLoader(
   fileEl, inputEl, fileDropzoneEl, fileStatusEl,
   "Reading trips file…",
-  "File read cancelled. Paste trips JSON or select a file.",
-  "Could not read trips file. Paste trips JSON or select a file."
+  "File read cancelled. Paste trips JSON/CSV or select a file.",
+  "Could not read trips file. Paste trips JSON/CSV or select a file."
 );
 attachFileLoader(
   fuelFileEl, fuelEl, fuelDropzoneEl, fuelFileStatusEl,
@@ -1076,6 +1186,7 @@ function runReport() {
   if (copyEl) { copyEl.disabled = true; }
   resetCopyLabel();
   updateCsvPreview(null);
+  updateSummaryStrip(null, false);
   var opts = {
     fuelText: fuelEl.value,
     ratesText: ratesEl.value,
@@ -1103,6 +1214,25 @@ function runReport() {
   downloadCsvEl.disabled = (reportCsv === null);
   if (copyEl) { copyEl.disabled = false; }
   updateCsvPreview(reportCsv);
+  if (summaryStripEl) {
+    try {
+      var jsonText = opts.json
+        ? report
+        : window.runTool(inputEl.value, {
+            fuelText: opts.fuelText,
+            ratesText: opts.ratesText,
+            quarter: opts.quarter,
+            state: opts.state,
+            check: false,
+            json: true
+          });
+      if (jsonText && !jsonText.startsWith("error: ")) {
+        updateSummaryStrip(JSON.parse(jsonText), Boolean(opts.check));
+      }
+    } catch (_) {
+      updateSummaryStrip(null, false);
+    }
+  }
 }
 [inputEl, fuelEl, ratesEl, quarterEl, stateEl].forEach(function (element) {
   element.addEventListener("keydown", function (ev) {

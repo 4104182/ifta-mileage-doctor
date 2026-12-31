@@ -51,6 +51,7 @@ function harness() {
     "file-status", "fuel-file-status", "rates-file-status",
     "input", "fuel", "rates", "quarter", "state", "check", "json",
     "output", "csv-preview-details", "csv-preview",
+    "summary-strip", "kpi-mpg", "kpi-quarter", "kpi-miles", "kpi-gallons", "kpi-tax", "kpi-tax-note", "check-badge",
     "run", "sample", "reset", "copy", "download", "download-csv",
   ];
   const els = Object.fromEntries(ids.map((id) => [id, new Element(id)]));
@@ -58,6 +59,8 @@ function harness() {
   els["download-csv"].disabled = true;
   els.copy.disabled = true;
   els["csv-preview-details"].hidden = true;
+  els["summary-strip"].hidden = true;
+  els["check-badge"].hidden = true;
   const readers = [];
   const downloads = [];
   const blobs = new Map();
@@ -244,4 +247,44 @@ test("stale clipboard resolve after edit or reset does not flash Copied! label",
   await new Promise((r) => setImmediate(r));
   assert.equal(h.els.copy.textContent, "Copy report");
   assert.equal(timers, 0);
+});
+
+test("KPI summary strip populates on run, highlights credits/check status, and clears on edit", () => {
+  const h = harness();
+  assert.equal(h.els["summary-strip"].hidden, true);
+  assert.match(html, /<textarea id="fuel" placeholder="[^"]*JSON or CSV[^"]*">/);
+  assert.match(html, /<textarea id="rates" placeholder="[^"]*rates JSON[^"]*">/);
+  assert.match(html, /File read cancelled\. Paste trips JSON\/CSV or select a file\./);
+
+  h.els.quarter.value = "2026-Q3";
+  h.els.check.checked = true;
+  h.els.run.dispatch("click");
+  assert.equal(h.els["summary-strip"].hidden, false);
+  assert.equal(h.els["kpi-mpg"].textContent, "8.00");
+  assert.equal(h.els["kpi-quarter"].textContent, "2026-Q3");
+  assert.equal(h.els["kpi-miles"].textContent, "4800.00");
+  assert.equal(h.els["kpi-gallons"].textContent, "600.00");
+  assert.equal(h.els["kpi-tax"].textContent, "-0.55");
+  assert.equal(h.els["kpi-tax"].classList.contains("credit"), true);
+  assert.equal(h.els["kpi-tax-note"].textContent, "Credit of 0.55");
+  assert.equal(h.els["check-badge"].hidden, false);
+  assert.equal(h.els["check-badge"].textContent, "CHECK PASSED");
+  assert.equal(h.els["check-badge"].classList.contains("pass"), true);
+
+  // Missing rate shows n/a and CHECK FAILED badge
+  h.els.rates.value = '{"TX":0.20,"OK":0.19,"NM":0.21}';
+  h.els.rates.dispatch("input");
+  assert.equal(h.els["summary-strip"].hidden, true);
+  h.els.run.dispatch("click");
+  assert.equal(h.els["summary-strip"].hidden, false);
+  assert.equal(h.els["kpi-tax"].textContent, "n/a");
+  assert.match(h.els["kpi-tax-note"].textContent, /Missing rate: AZ/);
+  assert.equal(h.els["check-badge"].textContent, "CHECK FAILED");
+  assert.equal(h.els["check-badge"].classList.contains("fail"), true);
+
+  // Reset hides and clears KPI strip
+  h.els.reset.dispatch("click");
+  assert.equal(h.els["summary-strip"].hidden, true);
+  assert.equal(h.els["check-badge"].hidden, true);
+  assert.equal(h.els["kpi-mpg"].textContent, "—");
 });
