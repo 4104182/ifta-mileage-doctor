@@ -174,5 +174,48 @@ class TestCliInputIntegrity(unittest.TestCase):
         self.assertEqual(set(json.loads(a.stdout)["states"]), {"AA", "BB"})
 
 
+
+
+class BoundedReadSafetyTests(unittest.TestCase):
+    def test_read_file_rejects_invalid_paths(self):
+        import ifta_mileage_doctor as doctor
+        for bad in (None, "bad\x00path"):
+            with self.assertRaisesRegex(doctor.InputError, "invalid path"):
+                doctor.read_file(bad, "trips")
+
+    def test_read_file_rejects_oversized_and_directory(self):
+        import os, tempfile, ifta_mileage_doctor as doctor
+        with tempfile.TemporaryDirectory() as tmp:
+            big = os.path.join(tmp, "big.json")
+            with open(big, "wb") as handle:
+                handle.write(b"x" * 17)
+            with self.assertRaisesRegex(doctor.InputError, "exceeds 16 bytes"):
+                doctor.read_file(big, "trips", max_bytes=16)
+            with self.assertRaisesRegex(doctor.InputError, "regular file required"):
+                doctor.read_file(tmp, "trips")
+
+    def test_read_file_rejects_symlink(self):
+        import os, tempfile, ifta_mileage_doctor as doctor
+        with tempfile.TemporaryDirectory() as tmp:
+            target = os.path.join(tmp, "real.json")
+            link = os.path.join(tmp, "link.json")
+            with open(target, "wb") as handle:
+                handle.write(b"[]")
+            try:
+                os.symlink(target, link)
+            except (AttributeError, NotImplementedError, OSError):
+                self.skipTest("symlinks unavailable")
+            with self.assertRaisesRegex(doctor.InputError, "symlinks are not allowed"):
+                doctor.read_file(link, "trips")
+
+    def test_read_trips_stdin_rejects_oversized(self):
+        import io, ifta_mileage_doctor as doctor
+        from unittest import mock
+        fake = io.TextIOWrapper(io.BytesIO(b"a" * 17), encoding="utf-8")
+        with mock.patch.object(doctor.sys, "stdin", fake):
+            with self.assertRaisesRegex(doctor.InputError, "exceeds 16 bytes"):
+                doctor.read_trips_stdin(max_bytes=16)
+
+
 if __name__ == "__main__":
     unittest.main()
