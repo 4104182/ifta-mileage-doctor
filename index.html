@@ -1534,7 +1534,14 @@ if (copyEl && copyEl.addEventListener) {
     }
     var nav = (typeof navigator !== "undefined") ? navigator : null;
     if (nav && nav.clipboard && typeof nav.clipboard.writeText === "function") {
-      Promise.resolve(nav.clipboard.writeText(reportText)).then(
+      var writePromise;
+      try {
+        writePromise = nav.clipboard.writeText(reportText);
+      } catch (_) {
+        setCopyFeedback(legacyCopyText(reportText) ? "Copied!" : "Copy failed", gen);
+        return;
+      }
+      Promise.resolve(writePromise).then(
         function () { setCopyFeedback("Copied!", gen); },
         function () { setCopyFeedback("Copy failed", gen); }
       );
