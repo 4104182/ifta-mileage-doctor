@@ -573,3 +573,16 @@ test("state filter input does not truncate pasted whitespace or invalid codes vi
   assert.match(html, /<input type="text" id="state" placeholder="TX">/);
   assert.doesNotMatch(html, /id="state"[^>]*maxlength=/);
 });
+
+test("runReport handles falsy or non-string runTool return without throwing", () => {
+  for (const bad of [null, undefined, ""]) {
+    const h = harness();
+    h.context.window.runTool = () => bad;
+    h.els.run.dispatch("click");
+    assert.equal(h.els.output.textContent, "Could not create a report from these inputs.");
+    assert.equal(h.els.output.classList.contains("output-error"), true);
+    assert.equal(h.els.download.disabled, true);
+    assert.equal(h.els["download-csv"].disabled, true);
+    assert.equal(h.els.copy.disabled, true);
+  }
+});

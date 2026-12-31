@@ -1397,9 +1397,12 @@ function runReport() {
     setOutputErrorState(true);
     return;
   }
-  var isError = !report || report.startsWith("error: ");
+  var reportValue = typeof report === "string" ? report : "";
+  var isError = !reportValue || reportValue.startsWith("error: ");
   setOutputErrorState(isError);
-  outputEl.textContent = report.replace(/\n$/, "");
+  outputEl.textContent = reportValue
+    ? reportValue.replace(/\n$/, "")
+    : "Could not create a report from these inputs.";
   if (isError) { return; }
   reportText = report;
   reportCsv = (csvReport && !csvReport.startsWith("error: ")) ? csvReport : null;
