@@ -213,3 +213,8 @@ test("normalizes blank quarter labels to null and trims non-empty quarter matchi
   assert.equal(run({ ...base, quarter: "   ", json: false }).split("\n")[0], "IFTA quarterly return");
   assert.equal(JSON.parse(run({ ...base, quarter: "  2026-Q3  ", json: true })).quarter, "2026-Q3");
 });
+
+test("rejects BOM-prefixed numeric strings matching Python CLI", () => {
+  const out = run({ tripsText: JSON.stringify([{ state: "AA", miles: "\ufeff10" }, { state: "BB", miles: 30 }]) });
+  assert.match(out, /^error: .*miles is not a valid number/);
+});
