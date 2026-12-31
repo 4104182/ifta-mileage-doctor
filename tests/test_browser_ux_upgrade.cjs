@@ -510,3 +510,12 @@ test("print stylesheet produces a clean PDF/print report by hiding input chrome"
   const scriptMatches = html.match(/<script\b/gi) || [];
   assert.equal(scriptMatches.length, 2);
 });
+
+test("setCopyFeedback clears any existing copyResetTimer before scheduling a new one", () => {
+  const html = require("fs").readFileSync(require("path").join(__dirname, "..", "index.html"), "utf8");
+  const match = html.match(/function setCopyFeedback\([\s\S]*?\n\}/);
+  assert.ok(match, "setCopyFeedback not found");
+  const clearIdx = match[0].indexOf("clearTimeout(copyResetTimer)");
+  const setIdx = match[0].indexOf("copyResetTimer = setTimeout");
+  assert.ok(clearIdx > -1 && setIdx > clearIdx, "clearTimeout must precede setTimeout");
+});
