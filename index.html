@@ -33,6 +33,17 @@
   footer { max-width: 960px; margin: 0 auto 30px; padding: 0 16px; color: #5a6a7d; font-size: 13px; text-align: center; }
   footer a { color: #0b1f3a; }
   .hint { font-weight: 400; color: #5a6a7d; font-size: 12px; }
+  .dropzone { border: 2px dashed #c8d2de; border-radius: 10px; background: #f8fafd; padding: 12px 14px; transition: border-color .15s ease, background .15s ease, box-shadow .15s ease; }
+  .dropzone:hover { border-color: #8fa3bc; background: #f2f6fb; }
+  .dropzone:focus-within { border-color: #0b1f3a; box-shadow: 0 0 0 3px rgba(11, 31, 58, 0.14); }
+  .dropzone.drag-active { border-color: #d4a72c; background: #fff9e6; box-shadow: 0 0 0 3px rgba(212, 167, 44, 0.25); }
+  .dropzone input[type="file"] { width: 100%; font-size: 13px; color: #1c2733; }
+  .dropzone-meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; color: #5a6a7d; }
+  .file-status { font-weight: 600; color: #0b1f3a; }
+  .shortcut-hint { font-size: 12px; color: #5a6a7d; margin: 6px 0 0; }
+  .preview-box { margin-top: 14px; border: 1px solid #d5dde7; border-radius: 8px; background: #f8fafd; padding: 8px 12px; }
+  .preview-box summary { cursor: pointer; font-weight: 600; font-size: 13px; color: #0b1f3a; padding: 4px 0; }
+  .preview-box pre { margin: 8px 0 4px; background: #14263f; min-height: 44px; font-size: 12px; }
 </style>
 </head>
 <body>
@@ -45,15 +56,33 @@
 <main>
   <div class="card">
     <label for="file">Trips JSON or CSV file <span class="hint">(or paste trips JSON/CSV below)</span></label>
-    <input type="file" id="file" accept=".json,.csv,application/json,text/csv">
+    <div class="dropzone" id="file-dropzone" data-dropzone="trips">
+      <input type="file" id="file" accept=".json,.csv,application/json,text/csv" aria-describedby="file-hint file-status">
+      <div class="dropzone-meta">
+        <span id="file-hint">Drop a trips .json or .csv file here, or click to browse</span>
+        <span id="file-status" class="file-status" aria-live="polite"></span>
+      </div>
+    </div>
     <label for="input">Trips JSON or CSV (miles by state)</label>
     <textarea id="input" placeholder="Paste trips JSON or CSV (state,miles) here, or load the sample."></textarea>
     <label for="fuel-file">Fuel JSON or CSV file <span class="hint">(or paste fuel JSON/CSV below)</span></label>
-    <input type="file" id="fuel-file" accept=".json,.csv,application/json,text/csv">
+    <div class="dropzone" id="fuel-file-dropzone" data-dropzone="fuel">
+      <input type="file" id="fuel-file" accept=".json,.csv,application/json,text/csv" aria-describedby="fuel-file-hint fuel-file-status">
+      <div class="dropzone-meta">
+        <span id="fuel-file-hint">Drop a fuel .json or .csv file here, or click to browse</span>
+        <span id="fuel-file-status" class="file-status" aria-live="polite"></span>
+      </div>
+    </div>
     <label for="fuel">Fuel JSON or CSV (gallons by state)</label>
     <textarea id="fuel"></textarea>
     <label for="rates-file">Rates JSON file <span class="hint">(or paste rates JSON below)</span></label>
-    <input type="file" id="rates-file" accept=".json,application/json">
+    <div class="dropzone" id="rates-file-dropzone" data-dropzone="rates">
+      <input type="file" id="rates-file" accept=".json,application/json" aria-describedby="rates-file-hint rates-file-status">
+      <div class="dropzone-meta">
+        <span id="rates-file-hint">Drop a rates .json file here, or click to browse</span>
+        <span id="rates-file-status" class="file-status" aria-live="polite"></span>
+      </div>
+    </div>
     <label for="rates">Rates JSON (tax rate per gallon by state)</label>
     <textarea id="rates"></textarea>
     <div class="row">
@@ -73,10 +102,17 @@
     <div class="buttons">
       <button id="run" type="button">Run</button>
       <button id="sample" type="button" class="secondary">Load sample</button>
+      <button id="reset" type="button" class="secondary">Clear all</button>
+      <button id="copy" type="button" class="secondary" disabled>Copy report</button>
       <button id="download" type="button" disabled>Download report</button>
       <button id="download-csv" type="button" class="secondary" disabled>Download CSV</button>
     </div>
-    <pre id="output">Your IFTA return will appear here.</pre>
+    <p class="shortcut-hint">Tip: press <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (or <kbd>⌘</kbd>+<kbd>Enter</kbd>) inside any field to run.</p>
+    <pre id="output" aria-live="polite">Your IFTA return will appear here.</pre>
+    <details id="csv-preview-details" class="preview-box" hidden>
+      <summary>CSV summary export preview</summary>
+      <pre id="csv-preview" aria-live="polite"></pre>
+    </details>
   </div>
 </main>
 <footer>
@@ -819,12 +855,22 @@ var ratesEl = document.getElementById("rates");
 var fileEl = document.getElementById("file");
 var fuelFileEl = document.getElementById("fuel-file");
 var ratesFileEl = document.getElementById("rates-file");
+var fileDropzoneEl = document.getElementById("file-dropzone");
+var fuelDropzoneEl = document.getElementById("fuel-file-dropzone");
+var ratesDropzoneEl = document.getElementById("rates-file-dropzone");
+var fileStatusEl = document.getElementById("file-status");
+var fuelFileStatusEl = document.getElementById("fuel-file-status");
+var ratesFileStatusEl = document.getElementById("rates-file-status");
 var quarterEl = document.getElementById("quarter");
 var stateEl = document.getElementById("state");
 var checkEl = document.getElementById("check");
 var jsonEl = document.getElementById("json");
 var outputEl = document.getElementById("output");
+var csvPreviewDetailsEl = document.getElementById("csv-preview-details");
+var csvPreviewEl = document.getElementById("csv-preview");
 var runEl = document.getElementById("run");
+var resetEl = document.getElementById("reset");
+var copyEl = document.getElementById("copy");
 var downloadEl = document.getElementById("download");
 var downloadCsvEl = document.getElementById("download-csv");
 var reportText = null;
@@ -832,7 +878,26 @@ var reportCsv = null;
 var reportIsJson = false;
 var reportInputs = null;
 var fileLoaders = [];
+var copyResetTimer = null;
 var needsRun = "Inputs changed. Run to create a new report.";
+var clearedMsg = "Cleared all inputs. Paste data, drop files, or load the sample.";
+function setStatus(el, text) {
+  if (el) { el.textContent = text; }
+}
+function resetCopyLabel() {
+  if (copyResetTimer !== null) {
+    if (typeof clearTimeout === "function") { clearTimeout(copyResetTimer); }
+    copyResetTimer = null;
+  }
+  if (copyEl) { copyEl.textContent = "Copy report"; }
+}
+function updateCsvPreview(csv) {
+  if (csvPreviewEl) { csvPreviewEl.textContent = csv ? csv.replace(/\n$/, "") : ""; }
+  if (csvPreviewDetailsEl) {
+    csvPreviewDetailsEl.hidden = !csv;
+    if (!csv) { csvPreviewDetailsEl.open = false; }
+  }
+}
 function inputSnapshot() {
   return JSON.stringify([inputEl.value, fuelEl.value, ratesEl.value,
     quarterEl.value, stateEl.value, checkEl.checked, jsonEl.checked]);
@@ -844,6 +909,9 @@ function invalidateReport(message) {
   reportInputs = null;
   downloadEl.disabled = true;
   downloadCsvEl.disabled = true;
+  if (copyEl) { copyEl.disabled = true; }
+  resetCopyLabel();
+  updateCsvPreview(null);
   outputEl.textContent = message;
 }
 function isAnyFilePending() {
@@ -862,7 +930,7 @@ function cancelAllFileReads() {
   fileLoaders.forEach(function (loader) { loader.cancel(); });
   syncRunDisabled();
 }
-function attachFileLoader(fileInput, textArea, readingMsg, cancelledMsg, failedMsg) {
+function attachFileLoader(fileInput, textArea, dropzoneEl, statusEl, readingMsg, cancelledMsg, failedMsg) {
   var loader = {
     revision: 0,
     pending: false,
@@ -871,6 +939,8 @@ function attachFileLoader(fileInput, textArea, readingMsg, cancelledMsg, failedM
       loader.revision += 1;
       loader.pending = false;
       if (fileInput) { fileInput.value = ""; }
+      if (dropzoneEl && dropzoneEl.classList) { dropzoneEl.classList.remove("drag-active"); }
+      setStatus(statusEl, "");
     }
   };
   fileLoaders.push(loader);
@@ -881,9 +951,7 @@ function attachFileLoader(fileInput, textArea, readingMsg, cancelledMsg, failedM
   }
   textArea.addEventListener("input", onTextEdit);
   textArea.addEventListener("change", onTextEdit);
-  if (!fileInput) { return loader; }
-  fileInput.addEventListener("change", function (ev) {
-    var f = ev.target.files[0];
+  function startFileRead(f) {
     if (!f) {
       if (loader.pending) {
         loader.cancel();
@@ -892,15 +960,18 @@ function attachFileLoader(fileInput, textArea, readingMsg, cancelledMsg, failedM
       }
       return;
     }
+    var fileName = f && f.name ? String(f.name) : "selected file";
     var revision = ++loader.revision;
     loader.pending = true;
     syncRunDisabled();
     textArea.value = "";
+    setStatus(statusEl, "Reading " + fileName + "…");
     invalidateReport(readingMsg);
     function failed() {
       if (revision !== loader.revision || !loader.pending) { return; }
       loader.cancel();
       syncRunDisabled();
+      setStatus(statusEl, "Read failed");
       invalidateReport(pendingMessage() || failedMsg);
     }
     try {
@@ -909,6 +980,7 @@ function attachFileLoader(fileInput, textArea, readingMsg, cancelledMsg, failedM
         if (revision !== loader.revision || !loader.pending) { return; }
         loader.pending = false;
         textArea.value = String(reader.result);
+        setStatus(statusEl, "Loaded: " + fileName);
         syncRunDisabled();
         invalidateReport(pendingMessage() || needsRun);
       };
@@ -916,23 +988,61 @@ function attachFileLoader(fileInput, textArea, readingMsg, cancelledMsg, failedM
       reader.onabort = failed;
       reader.readAsText(f);
     } catch (_) { failed(); }
+  }
+  if (!fileInput) { return loader; }
+  fileInput.addEventListener("change", function (ev) {
+    var files = (ev && ev.target && ev.target.files) ? ev.target.files : [];
+    startFileRead(files[0]);
   });
+  if (dropzoneEl && dropzoneEl.addEventListener) {
+    var dragDepth = 0;
+    function setDragActive(active) {
+      if (dropzoneEl.classList) {
+        if (active) { dropzoneEl.classList.add("drag-active"); }
+        else { dropzoneEl.classList.remove("drag-active"); }
+      }
+    }
+    dropzoneEl.addEventListener("dragenter", function (ev) {
+      if (ev && ev.preventDefault) { ev.preventDefault(); }
+      dragDepth += 1;
+      setDragActive(true);
+    });
+    dropzoneEl.addEventListener("dragover", function (ev) {
+      if (ev && ev.preventDefault) { ev.preventDefault(); }
+      if (ev && ev.dataTransfer) { ev.dataTransfer.dropEffect = "copy"; }
+      setDragActive(true);
+    });
+    dropzoneEl.addEventListener("dragleave", function (ev) {
+      if (ev && ev.preventDefault) { ev.preventDefault(); }
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) { setDragActive(false); }
+    });
+    dropzoneEl.addEventListener("drop", function (ev) {
+      if (ev && ev.preventDefault) { ev.preventDefault(); }
+      dragDepth = 0;
+      setDragActive(false);
+      var dtFiles = (ev && ev.dataTransfer && ev.dataTransfer.files) ? ev.dataTransfer.files : [];
+      if (dtFiles.length > 0) {
+        startFileRead(dtFiles[0]);
+      }
+    });
+  }
   return loader;
 }
 attachFileLoader(
-  fileEl, inputEl,
+  fileEl, inputEl, fileDropzoneEl, fileStatusEl,
   "Reading trips file…",
   "File read cancelled. Paste trips JSON or select a file.",
   "Could not read trips file. Paste trips JSON or select a file."
 );
 attachFileLoader(
-  fuelFileEl, fuelEl,
+  fuelFileEl, fuelEl, fuelDropzoneEl, fuelFileStatusEl,
   "Reading fuel file…",
   "File read cancelled. Paste fuel JSON/CSV or select a file.",
   "Could not read fuel file. Paste fuel JSON/CSV or select a file."
 );
 attachFileLoader(
-  ratesFileEl, ratesEl,
+  ratesFileEl, ratesEl, ratesDropzoneEl, ratesFileStatusEl,
   "Reading rates file…",
   "File read cancelled. Paste rates JSON or select a file.",
   "Could not read rates file. Paste rates JSON or select a file."
@@ -944,23 +1054,7 @@ attachFileLoader(
   element.addEventListener("input", change);
   element.addEventListener("change", change);
 });
-function loadSample() {
-  cancelAllFileReads();
-  inputEl.value = SAMPLE_TRIPS;
-  fuelEl.value = SAMPLE_FUEL;
-  ratesEl.value = SAMPLE_RATES;
-  invalidateReport(needsRun);
-}
-document.getElementById("sample").addEventListener("click", loadSample);
-function triggerDownload(content, filename, mime) {
-  var blob = new Blob([content], { type: mime });
-  var a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(a.href);
-}
-runEl.addEventListener("click", function () {
+function runReport() {
   if (isAnyFilePending()) { return; }
   reportText = null;
   reportCsv = null;
@@ -968,6 +1062,9 @@ runEl.addEventListener("click", function () {
   reportInputs = null;
   downloadEl.disabled = true;
   downloadCsvEl.disabled = true;
+  if (copyEl) { copyEl.disabled = true; }
+  resetCopyLabel();
+  updateCsvPreview(null);
   var opts = {
     fuelText: fuelEl.value,
     ratesText: ratesEl.value,
@@ -993,7 +1090,71 @@ runEl.addEventListener("click", function () {
   reportInputs = inputSnapshot();
   downloadEl.disabled = false;
   downloadCsvEl.disabled = (reportCsv === null);
+  if (copyEl) { copyEl.disabled = false; }
+  updateCsvPreview(reportCsv);
+}
+[inputEl, fuelEl, ratesEl, quarterEl, stateEl].forEach(function (element) {
+  element.addEventListener("keydown", function (ev) {
+    if (!ev) { return; }
+    if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter") {
+      if (ev.preventDefault) { ev.preventDefault(); }
+      runReport();
+    }
+  });
 });
+function loadSample() {
+  cancelAllFileReads();
+  inputEl.value = SAMPLE_TRIPS;
+  fuelEl.value = SAMPLE_FUEL;
+  ratesEl.value = SAMPLE_RATES;
+  invalidateReport(needsRun);
+}
+document.getElementById("sample").addEventListener("click", loadSample);
+if (resetEl && resetEl.addEventListener) {
+  resetEl.addEventListener("click", function () {
+    cancelAllFileReads();
+    inputEl.value = "";
+    fuelEl.value = "";
+    ratesEl.value = "";
+    quarterEl.value = "";
+    stateEl.value = "";
+    checkEl.checked = false;
+    jsonEl.checked = false;
+    invalidateReport(clearedMsg);
+  });
+}
+if (copyEl && copyEl.addEventListener) {
+  copyEl.addEventListener("click", function () {
+    if (isAnyFilePending() || reportText === null) { return; }
+    if (reportInputs !== inputSnapshot()) {
+      invalidateReport(needsRun);
+      return;
+    }
+    var nav = (typeof navigator !== "undefined") ? navigator : null;
+    if (nav && nav.clipboard && typeof nav.clipboard.writeText === "function") {
+      Promise.resolve(nav.clipboard.writeText(reportText)).then(function () {
+        if (copyEl) { copyEl.textContent = "Copied!"; }
+        if (typeof setTimeout === "function") {
+          copyResetTimer = setTimeout(resetCopyLabel, 1800);
+        }
+      }, function () {
+        if (copyEl) { copyEl.textContent = "Copy failed"; }
+        if (typeof setTimeout === "function") {
+          copyResetTimer = setTimeout(resetCopyLabel, 1800);
+        }
+      });
+    }
+  });
+}
+function triggerDownload(content, filename, mime) {
+  var blob = new Blob([content], { type: mime });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+runEl.addEventListener("click", runReport);
 downloadEl.addEventListener("click", function () {
   if (isAnyFilePending() || reportText === null) { return; }
   if (reportInputs !== inputSnapshot()) {
