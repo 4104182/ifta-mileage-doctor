@@ -268,6 +268,12 @@ class TestCsvSupport(unittest.TestCase):
             "TX": Decimal("25"),
         })
 
+    def test_load_csv_rejects_unterminated_quotes_strictly(self):
+        for bad in ('state,miles\n"TX,100\n', 'state,miles\nTX,"100\n'):
+            with self.subTest(bad=bad):
+                with self.assertRaisesRegex(InputError, r"invalid CSV: unexpected end of data"):
+                    load_trips_csv(bad)
+
     def test_load_csv_handles_cr_only_line_endings_and_blank_lines(self):
         cr_csv = "state,miles\rTX,100\rOK,50\r"
         self.assertEqual(
