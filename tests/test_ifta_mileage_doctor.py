@@ -16,6 +16,7 @@ from ifta_mileage_doctor import (
     InputError,
     build_return,
     check_reasons,
+    csv_safe_cell,
     format_csv,
     is_csv_path,
     load_fuel,
@@ -333,6 +334,23 @@ class TestCsvSupport(unittest.TestCase):
         self.assertEqual(by_state["AZ"]["net_gallons"], "-15.00")
         self.assertEqual(by_state["AZ"]["tax_due"], "-3.90")
 
+    def test_csv_safe_cell_neutralizes_formula_prefixes(self):
+        for prefix in ("=", "+", "-", "@", "\t", "\r"):
+            with self.subTest(prefix=prefix):
+                self.assertEqual(csv_safe_cell(prefix + "cmd"), "'" + prefix + "cmd")
+        self.assertEqual(csv_safe_cell("plain"), "plain")
+        self.assertEqual(csv_safe_cell(None), "")
+
+    def test_format_csv_safe_prefixes_negative_values(self):
+        output = format_csv(sample_return(), safe=True)
+        rows = {r["state"]: r for r in csv.DictReader(io.StringIO(output))}
+        self.assertEqual(rows["AZ"]["net_gallons"], "'-15.00")
+        self.assertEqual(rows["AZ"]["tax_due"], "'-3.90")
+        self.assertEqual(rows["OK"]["net_gallons"], "'-20.00")
+        self.assertEqual(rows["OK"]["tax_due"], "'-3.80")
+        self.assertEqual(rows["TX"]["net_gallons"], "20.00")
+        self.assertEqual(rows["TX"]["tax_due"], "4.00")
+
     def test_format_csv_missing_rate_is_empty(self):
         rates = json.loads((ROOT / "examples" / "rates-missing.json").read_text())
         trips = json.loads((ROOT / "examples" / "trips.json").read_text())
@@ -391,6 +409,21 @@ class TestCli(unittest.TestCase):
             "OK": "-3.80",
             "TX": "4.00",
         })
+
+    def test_format_csv_safe_cli_matches_spreadsheet_safe_output(self):
+        result = self.run_cli(*self.base_args(), "--format", "csv", "--csv-safe")
+        self.assertEqual(result.returncode, 0)
+        rows = {r["state"]: r for r in csv.DictReader(io.StringIO(result.stdout))}
+        self.assertEqual(rows["AZ"]["net_gallons"], "'-15.00")
+        self.assertEqual(rows["AZ"]["tax_due"], "'-3.90")
+        self.assertEqual(rows["TX"]["tax_due"], "4.00")
+
+    def test_csv_safe_without_csv_format_exits_2(self):
+        for extra in ([], ["--json"], ["--format", "text"]):
+            with self.subTest(extra=extra):
+                result = self.run_cli(*self.base_args(), *extra, "--csv-safe")
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("--csv-safe requires --format csv", result.stderr)
 
     def test_format_csv_check_keeps_stdout_clean(self):
         result = self.run_cli("examples/trips.json", "--fuel", "examples/fuel.json",
