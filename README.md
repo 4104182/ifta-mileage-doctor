@@ -337,6 +337,7 @@ error: trip TX (entry 0): miles must not be negative: -50
 | `--rates` | Rates JSON file path (required) |
 | `--quarter` | Quarter label for the return, for example 2026-Q3 |
 | `--json` | Emit JSON instead of text |
+| `--format csv` | Emit formula-safe CSV summary rows |
 | `--check` | Exit 1 on a missing rate for a state with miles, or on fuel purchased in a state with no miles; else exit 0 |
 | `--state` | Only show this state (two-letter code) |
 
@@ -372,7 +373,7 @@ python3 -m pytest tests/ -q
 python3 -m unittest discover -s tests -v
 ```
 
-37 tests, all passing: the sample return (fleet MPG, taxable and
+Python (`unittest`) and browser-core (`node --test tests/*.cjs`) suites covering: the sample return (fleet MPG, taxable and
 net gallons, tax due, and grand total), non-exact MPG math,
 Decimal cents math, duplicate state summing, lowercase state
 normalization, the list and object input shapes, missing-rate and
