@@ -1405,7 +1405,7 @@ function runReport() {
     : "Could not create a report from these inputs.";
   if (isError) { return; }
   reportText = report;
-  reportCsv = (csvReport && !csvReport.startsWith("error: ")) ? csvReport : null;
+  reportCsv = (typeof csvReport === "string" && csvReport && !csvReport.startsWith("error: ")) ? csvReport : null;
   reportIsJson = Boolean(opts.json);
   reportInputs = inputSnapshot();
   downloadEl.disabled = false;
@@ -1434,14 +1434,14 @@ function runReport() {
           check: false,
           json: true
         });
-        if (fleetJsonText && !fleetJsonText.startsWith("error: ")) {
+        if (typeof fleetJsonText === "string" && fleetJsonText && !fleetJsonText.startsWith("error: ")) {
           var fleetSummary = JSON.parse(fleetJsonText);
           var fleetHasMissing = Array.isArray(fleetSummary.missing_rates) && fleetSummary.missing_rates.length > 0;
           var fleetHasUnacc = Array.isArray(fleetSummary.unaccounted_fuel_states) && fleetSummary.unaccounted_fuel_states.length > 0;
           checkPassed = !fleetHasMissing && !fleetHasUnacc;
         }
       }
-      if (jsonText && !jsonText.startsWith("error: ")) {
+      if (typeof jsonText === "string" && jsonText && !jsonText.startsWith("error: ")) {
         updateSummaryStrip(JSON.parse(jsonText), Boolean(opts.check), checkPassed);
       }
     } catch (_) {
