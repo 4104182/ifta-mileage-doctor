@@ -54,8 +54,11 @@ Usage:
 
 import argparse
 import csv
+import errno
 import io
 import json
+import os
+import stat
 import sys
 from decimal import Decimal, DecimalException, InvalidOperation, ROUND_HALF_UP
 
@@ -64,6 +67,7 @@ __version__ = "1.0.0"
 CENT = Decimal("0.01")
 GALLON = Decimal("0.01")
 MPG_PLACES = Decimal("0.01")
+MAX_INPUT_BYTES = 16 * 1024 * 1024
 
 
 class InputError(ValueError):
@@ -480,22 +484,54 @@ def check_reasons(result):
     return reasons
 
 
-def read_file(path, label):
+def read_file(path, label, max_bytes=MAX_INPUT_BYTES):
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_NONBLOCK", 0)
+        | getattr(os, "O_NOCTTY", 0)
+        | getattr(os, "O_NOFOLLOW", 0)
+    )
     try:
-        with open(path, "r", encoding="utf-8") as handle:
-            return handle.read()
-    except UnicodeError as exc:
-        raise InputError(f"cannot read {label} file {path}: expected UTF-8 text") from exc
+        fd = os.open(path, flags)
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise InputError(f"cannot read {label} file {path}: symlinks are not allowed") from exc
+        raise InputError(f"cannot read {label} file {path}: {exc.strerror or exc}") from exc
+    except (TypeError, ValueError) as exc:
+        raise InputError(f"cannot read {label} file: invalid path") from exc
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise InputError(f"cannot read {label} file {path}: regular file required")
+        if st.st_size > max_bytes:
+            raise InputError(f"cannot read {label} file {path}: input exceeds {max_bytes} bytes")
+        with os.fdopen(fd, "rb", closefd=False) as handle:
+            raw = handle.read(max_bytes + 1)
     except OSError as exc:
         raise InputError(f"cannot read {label} file {path}: {exc.strerror or exc}") from exc
+    finally:
+        os.close(fd)
+    if len(raw) > max_bytes:
+        raise InputError(f"cannot read {label} file {path}: input exceeds {max_bytes} bytes")
+    try:
+        return raw.decode("utf-8")
+    except UnicodeError as exc:
+        raise InputError(f"cannot read {label} file {path}: expected UTF-8 text") from exc
 
 
-def read_trips_stdin():
+def read_trips_stdin(max_bytes=MAX_INPUT_BYTES):
     # Use strict UTF-8 even when the ambient stdin text decoder is permissive.
     try:
         stream = sys.stdin
-        raw = stream.buffer.read() if hasattr(stream, "buffer") else stream.read()
-        return raw.decode("utf-8") if isinstance(raw, bytes) else raw
+        if hasattr(stream, "buffer"):
+            raw = stream.buffer.read(max_bytes + 1)
+            if len(raw) > max_bytes:
+                raise InputError(f"cannot read trips stdin: input exceeds {max_bytes} bytes")
+            return raw.decode("utf-8")
+        text = stream.read(max_bytes + 1)
+        if len(text.encode("utf-8")) > max_bytes:
+            raise InputError(f"cannot read trips stdin: input exceeds {max_bytes} bytes")
+        return text
     except UnicodeError as exc:
         raise InputError("cannot read trips stdin: expected UTF-8 text") from exc
     except OSError as exc:
