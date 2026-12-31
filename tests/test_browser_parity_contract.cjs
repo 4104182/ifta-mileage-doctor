@@ -150,3 +150,143 @@ test("CSV export with --csv-safe matches browser runToolCsv byte-for-byte", () =
   const rawCliCsv = runCli(["--format", "csv", "--state", "OK"], files);
   assert.ok(rawCliCsv.includes(",-20.00,"), "default CLI CSV keeps raw negative values");
 });
+
+function runBrowserUiCsv({ files, state = "", rawCsv = false }) {
+  const els = {};
+  const makeEl = (id) => {
+    const listeners = {};
+    return {
+      id,
+      value: "",
+      checked: false,
+      disabled: false,
+      hidden: false,
+      open: false,
+      textContent: "",
+      title: "",
+      href: "",
+      download: "",
+      dataset: {},
+      className: "",
+      files: [],
+      classList: {
+        add() {},
+        remove() {},
+        toggle() {},
+        contains() { return false; },
+      },
+      setAttribute() {},
+      getAttribute() { return ""; },
+      addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
+      dispatch(type, evt = {}) {
+        for (const fn of listeners[type] || []) {
+          fn({ preventDefault() {}, stopPropagation() {}, target: this, ...evt });
+        }
+      },
+      click() { this.dispatch("click"); },
+      focus() {},
+    };
+  };
+  for (const id of [
+    "file", "fuel-file", "rates-file",
+    "drop-trips", "drop-fuel", "drop-rates",
+    "input", "fuel", "rates", "quarter", "state", "check", "json",
+    "run", "sample", "reset", "copy", "download", "download-csv", "raw-csv",
+    "output", "status", "error", "file-status", "fuel-status", "rates-status",
+    "trips-notice", "fuel-notice", "rates-notice",
+    "summary-strip", "kpi-mpg", "kpi-quarter", "kpi-miles", "kpi-gallons",
+    "kpi-tax", "kpi-tax-sub", "kpi-check", "kpi-states", "kpi-states-sub",
+    "csv-preview-details", "csv-preview",
+  ]) {
+    els[id] = makeEl(id);
+  }
+  const captured = [];
+  let pendingText = "";
+  class FakeBlob {
+    constructor(parts, opts) {
+      this.parts = parts;
+      this.type = opts && opts.type;
+      this.text = parts.join("");
+    }
+  }
+  const sandbox = {
+    console,
+    Blob: FakeBlob,
+    URL: {
+      createObjectURL(blob) {
+        pendingText = blob.text;
+        return "blob:parity-test";
+      },
+      revokeObjectURL() {},
+    },
+    setTimeout() { return 1; },
+    clearTimeout() {},
+    navigator: {},
+    document: {
+      getElementById(id) { return els[id] || null; },
+      querySelectorAll() { return []; },
+      createElement() {
+        const a = makeEl("anchor");
+        a.click = () => { captured.push({ filename: a.download, text: pendingText }); };
+        return a;
+      },
+      body: { appendChild() {}, removeChild() {} },
+    },
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(scripts[0], sandbox, { filename: "index.html#core" });
+  vm.runInContext(scripts[1], sandbox, { filename: "index.html#ui" });
+
+  els["input"].value = files.trips;
+  els["fuel"].value = files.fuel;
+  els["rates"].value = files.rates;
+  els["state"].value = state;
+  els["raw-csv"].checked = rawCsv;
+  els["run"].click();
+  assert.equal(els["download-csv"].disabled, false, "download-csv should be enabled after run");
+  els["download-csv"].click();
+  assert.equal(captured.length, 1, "expected exactly 1 CSV download");
+  return { downloaded: captured[0].text, preview: els["csv-preview"].textContent };
+}
+
+test("browser raw-mode CSV (#raw-csv checked) matches Python CLI --format csv byte-for-byte", () => {
+  const files = {
+    trips: JSON.stringify([
+      { state: "TX", miles: 2400 },
+      { state: "OK", miles: 1200 },
+      { state: "NM", miles: 600 },
+      { state: "AZ", miles: 600 },
+    ]),
+    fuel: JSON.stringify([
+      { state: "TX", gallons: 280 },
+      { state: "OK", gallons: 170 },
+      { state: "NM", gallons: 60 },
+      { state: "AZ", gallons: 90 },
+    ]),
+    rates: JSON.stringify({ NM: "0.21", OK: "0.19", TX: "0.20" }),
+  };
+
+  for (const [label, state, cliStateArgs] of [
+    ["unfiltered", "", []],
+    ["credit state OK", "OK", ["--state", "OK"]],
+    ["missing rate AZ", "AZ", ["--state", "AZ"]],
+  ]) {
+    const rawResult = runBrowserUiCsv({ files, state, rawCsv: true });
+    const rawCliCsv = runCli(["--format", "csv", ...cliStateArgs], files);
+    assert.equal(rawResult.downloaded, rawCliCsv, `raw CSV download mismatch for ${label}`);
+    assert.equal(rawResult.preview + "\n", rawCliCsv, `raw CSV preview mismatch for ${label}`);
+
+    const safeResult = runBrowserUiCsv({ files, state, rawCsv: false });
+    const safeCliCsv = runCli(["--format", "csv", "--csv-safe", ...cliStateArgs], files);
+    assert.equal(safeResult.downloaded, safeCliCsv, `safe CSV download mismatch for ${label}`);
+    assert.equal(safeResult.preview + "\n", safeCliCsv, `safe CSV preview mismatch for ${label}`);
+  }
+});
+
+test("#raw-csv toggle exposes accessible formula-injection vs raw numeric helper note", () => {
+  assert.match(html, /aria-describedby="raw-csv-hint"/);
+  assert.match(html, /id="raw-csv-hint"[^>]*role="note"/);
+  assert.match(html, /formula injection/i);
+  assert.match(html, /raw negative numbers/i);
+});
