@@ -285,6 +285,17 @@ test("KPI summary strip populates on run, highlights credits/check status, and c
   assert.equal(h.els["check-badge"].textContent, "CHECK FAILED");
   assert.equal(h.els["check-badge"].classList.contains("fail"), true);
 
+  // Negative zero grand total tax (-0.00) must render as Balanced, not a credit
+  h.els.input.value = '[{"state":"TX","miles":100},{"state":"OK","miles":100}]';
+  h.els.fuel.value = '[{"state":"TX","gallons":20},{"state":"OK","gallons":10}]';
+  h.els.rates.value = '{"TX":0.00,"OK":0.00}';
+  h.els.state.value = "TX";
+  h.els.run.dispatch("click");
+  assert.equal(h.els["kpi-tax"].textContent, "0.00");
+  assert.equal(h.els["kpi-tax"].classList.contains("credit"), false);
+  assert.equal(h.els["kpi-tax"].classList.contains("due"), false);
+  assert.equal(h.els["kpi-tax-note"].textContent, "Balanced");
+
   // Reset hides and clears KPI strip
   h.els.reset.dispatch("click");
   assert.equal(h.els["summary-strip"].hidden, true);
