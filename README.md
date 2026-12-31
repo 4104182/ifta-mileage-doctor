@@ -386,8 +386,8 @@ the full return, so a `--state` filter does not hide a failure.
 ## Tests
 
 ```bash
-python3 -m pytest tests/ -q
 python3 -m unittest discover -s tests -v
+node --test tests/*.cjs
 ```
 
 Python (`unittest`) and browser-core (`node --test tests/*.cjs`) suites covering: the sample return (fleet MPG, taxable and
