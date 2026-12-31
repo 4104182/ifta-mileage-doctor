@@ -50,8 +50,9 @@ arbitrary-precision totals or tax validity. Duplicate decoded JSON object member
 rejected. Multiple trip or fuel entries for the same normalized state code are
 still summed, but each normalized state code must have at most one rate entry.
 These rejected inputs exit with status 2 rather than producing a report.
-Both the CLI and browser UI strip a single leading UTF-8 BOM (`\ufeff`) on
-CSV and JSON inputs (double BOMs remain rejected by the CLI); `rates` is JSON-only.
+Both the CLI and browser UI decode UTF-8 strictly, strip a single leading
+UTF-8 BOM (`\ufeff`) on CSV and JSON inputs, and reject double BOMs and
+invalid UTF-8 bytes; `rates` is JSON-only.
 
 Trips (`examples/trips.json`):
 

@@ -33,7 +33,7 @@ function harness(){
   function get(id){if(!elements.has(id))elements.set(id,new Element(id));return elements.get(id);}
   class Reader{
     constructor(){readers.push(this);}
-    readAsText(f){if(f.failSync)throw new Error("synthetic read failure");}
+    readAsArrayBuffer(f){if(f.failSync)throw new Error("synthetic read failure");}
     success(text="name,label\nsample,placeholder"){this.result=text;this.onload();}
     fail(){this.onerror();}
     abort(){this.onabort();}

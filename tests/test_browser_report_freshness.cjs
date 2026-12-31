@@ -40,7 +40,7 @@ function harness() {
   const readers = [], downloads = [], blobs = new Map(); let nextURL = 0;
   class Reader {
     constructor() { readers.push(this); }
-    readAsText(file) { if (file.failSync) throw new Error("mock read failure"); this.file = file; }
+    readAsArrayBuffer(file) { if (file.failSync) throw new Error("mock read failure"); this.file = file; }
     finish(text) { this.result = text; if (this.onload) this.onload(); }
     fail() { if (this.onerror) this.onerror(); }
     abort() { if (this.onabort) this.onabort(); }
