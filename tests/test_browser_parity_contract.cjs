@@ -427,3 +427,76 @@ test("BOM-prefixed JSON inputs match Python CLI byte-for-byte (JSON, safe CSV, r
   assert.match(core.runTool(bom + files.trips, { fuelText: files.fuel, ratesText: files.rates }), /^error: trips: invalid JSON:/);
   assert.throws(() => runCli(["--json"], { ...files, trips: bom + files.trips }));
 });
+
+function runCliExpectError(args, files, exts = { trips: ".json", fuel: ".json", rates: ".json" }) {
+  const dir = mkdtempSync(join(tmpdir(), "ifta-err-parity-"));
+  try {
+    const tripsPath = join(dir, "trips" + exts.trips);
+    const fuelPath = join(dir, "fuel" + exts.fuel);
+    const ratesPath = join(dir, "rates" + exts.rates);
+    writeFileSync(tripsPath, files.trips, "utf8");
+    writeFileSync(fuelPath, files.fuel, "utf8");
+    writeFileSync(ratesPath, files.rates, "utf8");
+    try {
+      execFileSync(
+        "python3",
+        ["-B", join(repoRoot, "ifta_mileage_doctor.py"), tripsPath, "--fuel", fuelPath, "--rates", ratesPath, ...args],
+        { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }
+      );
+      assert.fail("Expected CLI to exit non-zero");
+    } catch (err) {
+      return (err.stderr || "") + (err.stdout || "");
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("CSV column errors, zero-MPG errors, half-cent ROUND_HALF_UP ties, and 4-decimal rates match CLI byte-for-byte", () => {
+  const core = loadPureCore();
+  const csvExts = { trips: ".csv", fuel: ".csv", rates: ".json" };
+
+  for (const [label, files] of [
+    ["missing miles column", { trips: "state,distance\nTX,100\n", fuel: "state,gallons\nTX,20\n", rates: '{"TX":"0.20"}' }],
+    ["missing state column", { trips: "jurisdiction,miles\nTX,100\n", fuel: "state,gallons\nTX,20\n", rates: '{"TX":"0.20"}' }],
+    ["extra CSV column", { trips: "state,miles\nTX,100,extra\n", fuel: "state,gallons\nTX,20\n", rates: '{"TX":"0.20"}' }],
+    ["duplicate CSV column", { trips: "state,miles,MILES\nTX,100,5\n", fuel: "state,gallons\nTX,20\n", rates: '{"TX":"0.20"}' }],
+    ["zero total miles", { trips: "state,miles\nTX,0\n", fuel: "state,gallons\nTX,20\n", rates: '{"TX":"0.20"}' }],
+    ["zero total gallons", { trips: "state,miles\nTX,100\n", fuel: "state,gallons\nTX,0\n", rates: '{"TX":"0.20"}' }],
+  ]) {
+    const jsErr = core.runTool(files.trips, { fuelText: files.fuel, ratesText: files.rates, json: true });
+    const pyErr = runCliExpectError(["--json"], files, csvExts);
+    assert.equal(jsErr, pyErr, `error mismatch for ${label}`);
+  }
+
+  for (const [label, files, mode] of [
+    [
+      "positive and negative half-cent ROUND_HALF_UP tie",
+      {
+        trips: '[{"state":"TX","miles":100},{"state":"OK","miles":100}]',
+        fuel: '[{"state":"TX","gallons":9},{"state":"OK","gallons":11}]',
+        rates: '{"TX":"0.005","OK":"0.005"}',
+      },
+      "json",
+    ],
+    [
+      "4-decimal rate rounding parity",
+      {
+        trips: '[{"state":"TX","miles":600},{"state":"OK","miles":600}]',
+        fuel: '[{"state":"TX","gallons":99},{"state":"OK","gallons":101}]',
+        rates: '{"TX":"0.2425","OK":"0.2425"}',
+      },
+      "csv-safe",
+    ],
+  ]) {
+    if (mode === "json") {
+      const jsOut = core.runTool(files.trips, { fuelText: files.fuel, ratesText: files.rates, json: true });
+      const pyOut = runCli(["--json"], files);
+      assert.equal(jsOut, pyOut, `JSON mismatch for ${label}`);
+    } else {
+      const jsOut = core.runToolCsv(files.trips, { fuelText: files.fuel, ratesText: files.rates });
+      const pyOut = runCli(["--format", "csv", "--csv-safe"], files);
+      assert.equal(jsOut, pyOut, `CSV mismatch for ${label}`);
+    }
+  }
+});
