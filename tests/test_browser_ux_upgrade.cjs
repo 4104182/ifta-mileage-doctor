@@ -489,3 +489,8 @@ test("skip link, theme-color, and robots meta tags are present while keeping 2 s
   assert.match(html, /<main id="main-content">/);
   assert.equal(scripts.length, 2);
 });
+
+test("interactive controls define high-contrast :focus-visible outline", () => {
+  assert.match(html, /button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible \{[^}]*outline: 3px solid #d4a72c;/);
+  assert.equal(scripts.length, 2);
+});
