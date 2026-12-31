@@ -375,11 +375,11 @@ function parseState(value, label) {
   if (typeof value !== "string" || !value.trim()) {
     throw new InputError(label + ": state must be a two-letter code, got " + pyRepr(value));
   }
-  var code = value.trim().toUpperCase();
-  if (code.length !== 2 || !/^[A-Z]+$/.test(code)) {
+  var raw = value.trim();
+  if (raw.length !== 2 || !/^[A-Za-z]+$/.test(raw)) {
     throw new InputError(label + ": state must be a two-letter code, got " + pyRepr(value));
   }
-  return code;
+  return raw.toUpperCase();
 }
 
 function loadJsonText(text, label, csvColumns) {
