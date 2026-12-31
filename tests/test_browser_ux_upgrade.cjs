@@ -461,3 +461,15 @@ test("aria-live error/copy-feedback banners update and reset cleanly on valid re
   assert.equal(h.els.output.getAttribute("role"), "status");
   assert.equal(h.els.output.getAttribute("aria-live"), "polite");
 });
+
+test("SEO lang/title/meta and file dropzone aria-label landmarks are present", () => {
+  assert.match(html, /<html lang="en">/);
+  assert.match(html, /<title>ifta-mileage-doctor · AamirTechs Tools<\/title>/);
+  assert.match(html, /<meta name="description" content="[^"]*IFTA[^"]*">/);
+  assert.match(html, /<label for="file">Trips JSON or CSV file/);
+  assert.match(html, /<label for="fuel-file">Fuel JSON or CSV file/);
+  assert.match(html, /<label for="rates-file">Rates JSON file/);
+  assert.match(html, /id="file-dropzone"[^>]*role="region"[^>]*aria-label="Trips file dropzone"/);
+  assert.match(html, /id="fuel-file-dropzone"[^>]*role="region"[^>]*aria-label="Fuel file dropzone"/);
+  assert.match(html, /id="rates-file-dropzone"[^>]*role="region"[^>]*aria-label="Rates file dropzone"/);
+});
