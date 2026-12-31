@@ -342,6 +342,8 @@ def build_return(miles_by_state, gallons_by_state, rates_by_state, quarter=None)
             tax_due = Decimal("0.00")
         else:
             tax_due = (net * rate).quantize(CENT, rounding=ROUND_HALF_UP)
+            if tax_due == 0:
+                tax_due = Decimal("0.00")
             grand_total += tax_due
         states[state] = {
             "miles": miles,

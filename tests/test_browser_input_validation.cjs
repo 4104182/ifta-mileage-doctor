@@ -168,3 +168,36 @@ test("normalizes negative zero string rates to positive zero matching Python CLI
   });
   assert.equal(JSON.parse(fromList).states.TX.rate, "0.00");
 });
+
+test("normalizes negative zero tax_due to positive zero matching Python CLI", () => {
+  const out = run({
+    tripsText: JSON.stringify([
+      { state: "TX", miles: 100 },
+      { state: "OK", miles: 100 },
+    ]),
+    fuelText: JSON.stringify([
+      { state: "TX", gallons: 10 },
+      { state: "OK", gallons: 30 },
+    ]),
+    ratesText: '{"TX":"0.20","OK":"0.00"}',
+    json: true,
+  });
+  const parsed = JSON.parse(out);
+  assert.equal(parsed.states.OK.net_gallons, "-10.00");
+  assert.equal(parsed.states.OK.tax_due, "0.00");
+
+  const filtered = run({
+    tripsText: JSON.stringify([
+      { state: "TX", miles: 100 },
+      { state: "OK", miles: 100 },
+    ]),
+    fuelText: JSON.stringify([
+      { state: "TX", gallons: 10 },
+      { state: "OK", gallons: 30 },
+    ]),
+    ratesText: '{"TX":"0.20","OK":"0.00"}',
+    state: "OK",
+    json: true,
+  });
+  assert.equal(JSON.parse(filtered).grand_total_tax, "0.00");
+});

@@ -781,6 +781,7 @@ function buildReturn(milesByState, gallonsByState, ratesByState, quarter) {
       taxDue = new Dec(false, 0n, -2);
     } else {
       taxDue = net.mul(rate).quantize(-2, true);
+      if (taxDue.isZero()) { taxDue = new Dec(false, 0n, -2); }
       grandTotal = grandTotal.add(taxDue);
     }
     states[state] = { miles: miles, taxable_gallons: taxable, tax_paid_gallons: taxPaid,
