@@ -649,3 +649,13 @@ test("file loader fails cleanly when FileReader yields null or undefined result"
     assert.equal(h.els.download.disabled, true);
   }
 });
+
+test("local offline Python CLI verification panel is present and keeps 2 scripts", () => {
+  assert.match(html, /<details id="local-verify-details" class="preview-box">/);
+  assert.doesNotMatch(html, /<details id="local-verify-details"[^>]*hidden/);
+  assert.match(html, /python3 ifta_mileage_doctor\.py examples\/trips\.csv --fuel examples\/fuel\.csv --rates examples\/rates\.json --check/);
+  assert.match(html, /python3 ifta_mileage_doctor\.py examples\/trips\.json --fuel examples\/fuel\.json --rates examples\/rates\.json --format csv/);
+  assert.match(html, /@media print[\s\S]*#local-verify-details/);
+  const scriptMatches = html.match(/<script\b/gi) || [];
+  assert.equal(scriptMatches.length, 2);
+});

@@ -83,7 +83,7 @@
     header { background: #ffffff; color: #000000; border-bottom: 2px solid #0b1f3a; padding: 12px 0; }
     header p { color: #1c2733; }
     main { max-width: none; margin: 12px 0; padding: 0; }
-    .skip-link, .dropzone, textarea, label, .row, .checkrow, .buttons, .shortcut-hint, .raw-csv-hint, .noscript-note, #csv-preview-details, footer { display: none !important; }
+    .skip-link, .dropzone, textarea, label, .row, .checkrow, .buttons, .shortcut-hint, .raw-csv-hint, .noscript-note, #csv-preview-details, #local-verify-details, footer { display: none !important; }
     .summary-strip { border: 1px solid #c8d2de; background: #ffffff; break-inside: avoid; }
     .kpi-card { border-color: #c8d2de; background: #ffffff; }
     pre#output { background: #ffffff; color: #000000; border: 1px solid #c8d2de; white-space: pre-wrap; word-break: break-word; font-size: 11px; }
@@ -188,6 +188,12 @@
     <details id="csv-preview-details" class="preview-box" hidden>
       <summary>CSV summary export preview</summary>
       <pre id="csv-preview" aria-live="polite"></pre>
+    </details>
+    <details id="local-verify-details" class="preview-box">
+      <summary>Verify offline with the Python CLI</summary>
+      <p class="hint" style="margin:6px 0 0;">Browser math mirrors <code>ifta_mileage_doctor.py</code> locally with zero uploads. Reproduce the sample check from the repository:</p>
+      <pre>python3 ifta_mileage_doctor.py examples/trips.csv --fuel examples/fuel.csv --rates examples/rates.json --check
+python3 ifta_mileage_doctor.py examples/trips.json --fuel examples/fuel.json --rates examples/rates.json --format csv</pre>
     </details>
   </div>
 </main>
