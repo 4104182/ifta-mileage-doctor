@@ -500,3 +500,16 @@ test("CSV column errors, zero-MPG errors, half-cent ROUND_HALF_UP ties, and 4-de
     }
   }
 });
+
+test("pyRepr escapes zero-width format chars to match Python CLI", () => {
+  const core = loadPureCore();
+  const baseFuel = '[{"state":"TX","gallons":20}]';
+  const baseRates = '{"TX":"0.20"}';
+
+  for (const ch of ["\u200B", "\u200C", "\u200D", "\u200E", "\u200F", "\uFEFF"]) {
+    const csv = `state,miles\n${ch}TX,100\n`;
+    const jsErr = core.runTool(csv, { fuelText: baseFuel, ratesText: baseRates, json: true });
+    const pyErr = runCliExpectError(["--json"], { trips: csv, fuel: baseFuel, rates: baseRates }, { trips: ".csv", fuel: ".json", rates: ".json" });
+    assert.equal(jsErr, pyErr, `pyRepr mismatch for U+${ch.charCodeAt(0).toString(16).toUpperCase()}`);
+  }
+});

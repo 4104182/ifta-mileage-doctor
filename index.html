@@ -368,7 +368,7 @@ function pyRepr(v) {
   if (v === true) { return "True"; }
   if (v === false) { return "False"; }
   if (typeof v === "string") {
-    return "'" + v.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/\t/g, "\\t").replace(/\uFEFF/g, "\\ufeff") + "'";
+    return "'" + v.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/\t/g, "\\t").replace(/[\u200B-\u200F\uFEFF]/g, function (c) { return "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"); }) + "'";
   }
   if (typeof v === "number") { return String(v); }
   if (Array.isArray(v)) { return "[" + v.map(pyRepr).join(", ") + "]"; }
