@@ -238,3 +238,16 @@ test("counts CR, LF and CRLF blank lines before CSV headers", () => {
       "error: trip row " + row + ": unexpected extra CSV column(s); quote values containing commas\n");
   }
 });
+
+test("rejects trailing characters after closing CSV quote matching CLI", () => {
+  const core = loadCore();
+  const fuel = '[{"state":"TX","gallons":10}]';
+  const rates = '{"TX":0.2}';
+  for (const trips of [
+    'state,miles\n"TX" ,100\n',
+    'state,miles\n"TX"extra,100\n',
+  ]) {
+    const out = core.runTool(trips, { fuelText: fuel, ratesText: rates });
+    assert.equal(out, "error: trips: invalid CSV: ',' expected after '\"'\n");
+  }
+});

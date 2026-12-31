@@ -439,6 +439,12 @@ function parseCsvRows(text, label) {
         } else {
           inQuotes = false;
           i += 1;
+          if (i < len) {
+            var next = text.charAt(i);
+            if (next !== "," && next !== "\r" && next !== "\n") {
+              throw new InputError(label + ": invalid CSV: ',' expected after '\"'");
+            }
+          }
         }
       } else {
         field += ch;
