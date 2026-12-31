@@ -52,7 +52,7 @@ function harness() {
   const blobs = new Map();
   let nextURL = 0;
   class Reader {
-    readAsText() {}
+    readAsArrayBuffer() {}
   }
   const document = {
     getElementById: (id) => els[id],

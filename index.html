@@ -1125,15 +1125,26 @@ function attachFileLoader(fileInput, textArea, dropzoneEl, statusEl, readingMsg,
       var reader = new FileReader();
       reader.onload = function () {
         if (revision !== loader.revision || !loader.pending) { return; }
+        var decoded;
+        try {
+          if (ArrayBuffer.isView(reader.result) || Object.prototype.toString.call(reader.result) === "[object ArrayBuffer]") {
+            decoded = new TextDecoder("utf-8", { ignoreBOM: true, fatal: true }).decode(reader.result);
+          } else {
+            decoded = String(reader.result);
+          }
+        } catch (_) {
+          failed();
+          return;
+        }
         loader.pending = false;
-        textArea.value = String(reader.result);
+        textArea.value = decoded;
         setStatus(statusEl, "Loaded: " + fileName);
         syncRunDisabled();
         invalidateReport(fileStatusMessage());
       };
       reader.onerror = failed;
       reader.onabort = failed;
-      reader.readAsText(f, "utf-8");
+      reader.readAsArrayBuffer(f);
     } catch (_) { failed(); }
   }
   if (!fileInput) { return loader; }

@@ -51,7 +51,8 @@ function harness() {
   let nextURL = 0;
   class Reader {
     constructor() { readers.push(this); }
-    readAsText(file) { if (file.failSync) throw new Error("mock read failure"); this.file = file; }
+    readAsArrayBuffer(file) { if (file.failSync) throw new Error("mock read failure"); this.file = file; }
+    finishBytes(bytes) { this.result = bytes instanceof ArrayBuffer ? bytes : bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength); if (this.onload) this.onload(); }
     finish(text) { this.result = text; if (this.onload) this.onload(); }
     fail() { if (this.onerror) this.onerror(); }
     abort() { if (this.onabort) this.onabort(); }
@@ -72,6 +73,7 @@ function harness() {
     window: {},
     document,
     FileReader: Reader,
+    TextDecoder,
     Blob: class {
       constructor(parts, options = {}) {
         this.bytes = parts.join("");
@@ -235,17 +237,42 @@ test("clearing selection ignores late callback and Load sample cancels all pendi
   assert.equal(h.els.rates.value, sampleRates);
 });
 
-test("FileReader explicitly requests utf-8 and handles single-BOM JSON/CSV uploads cleanly", () => {
-  assert.match(html, /reader\.readAsText\(f,\s*"utf-8"\);/);
-  const h = harness();
-  const bom = "\uFEFF";
-  const tripsReader = h.loadFile("file");
-  const fuelReader = h.loadFile("fuel-file");
-  const ratesReader = h.loadFile("rates-file");
-  tripsReader.finish(bom + "state,miles\r\nTX,2400\r\nOK,1200\r\n");
-  fuelReader.finish(bom + "state,gallons\r\nTX,280\r\nOK,170\r\n");
-  ratesReader.finish(bom + '{"TX":"0.20","OK":"0.19"}');
-  h.click("run");
-  assert.match(h.els.output.textContent, /Grand total tax due: 0\.20/);
-  assert.doesNotMatch(h.els.output.textContent, /^error:/m);
+test("FileReader uses readAsArrayBuffer + strict TextDecoder(ignoreBOM, fatal) matching CLI on single BOM, double BOM, and invalid UTF-8", () => {
+  assert.match(html, /reader\.readAsArrayBuffer\(f\);/);
+  assert.match(html, /new TextDecoder\("utf-8",\s*\{\s*ignoreBOM:\s*true,\s*fatal:\s*true\s*\}\)/);
+  const enc = new TextEncoder();
+  const bomBytes = new Uint8Array([0xEF, 0xBB, 0xBF]);
+  const concat = (...arrays) => {
+    const total = arrays.reduce((n, a) => n + a.length, 0);
+    const out = new Uint8Array(total);
+    let offset = 0;
+    for (const a of arrays) { out.set(a, offset); offset += a.length; }
+    return out;
+  };
+
+  // 1. Single BOM accepted across trips.csv, fuel.csv, rates.json
+  const h1 = harness();
+  h1.loadFile("file").finishBytes(concat(bomBytes, enc.encode("state,miles\r\nTX,2400\r\nOK,1200\r\n")));
+  h1.loadFile("fuel-file").finishBytes(concat(bomBytes, enc.encode("state,gallons\r\nTX,280\r\nOK,170\r\n")));
+  h1.loadFile("rates-file").finishBytes(concat(bomBytes, enc.encode('{"TX":"0.20","OK":"0.19"}')));
+  h1.click("run");
+  assert.match(h1.els.output.textContent, /Grand total tax due: 0\.20/);
+  assert.doesNotMatch(h1.els.output.textContent, /^error:/m);
+
+  // 2. Double BOM preserved by ignoreBOM:true and rejected identically to CLI
+  const h2 = harness();
+  h2.loadFile("file").finishBytes(concat(bomBytes, bomBytes, enc.encode('[{"state":"TX","miles":2400}]' )));
+  h2.loadFile("fuel-file").finishBytes(enc.encode('[{"state":"TX","gallons":280}]'));
+  h2.loadFile("rates-file").finishBytes(enc.encode('{"TX":"0.20"}'));
+  h2.click("run");
+  assert.match(h2.els.output.textContent, /^error: trips: invalid JSON:/m);
+
+  // 3. Invalid UTF-8 bytes rejected by fatal:true and routed to Read failed
+  const h3 = harness();
+  h3.runValid();
+  h3.loadFile("rates-file").finishBytes(new Uint8Array([0xFF, 0xFE, 0x7B, 0x7D]));
+  assert.equal(h3.els.rates.value, "");
+  assert.equal(h3.els.run.disabled, false);
+  assert.match(h3.els.output.textContent, /Could not read rates file/);
+  h3.noDownloads();
 });
