@@ -561,3 +561,17 @@ test("pyRepr matches Python CLI quoting and remaining Zs/Cf escapes", () => {
     assert.equal(jsErr, pyErr, `pyRepr mismatch for ${JSON.stringify(val)}`);
   }
 });
+
+test("duplicate CSV column error uses pyRepr to match Python CLI", () => {
+  const core = loadPureCore();
+  const baseFuel = "state,gallons\nTX,20\n";
+  const baseRates = '{"TX":"0.20"}';
+
+  for (const col of ["foo'bar", 'foo"bar', "a\u200bb"]) {
+    const q = (v) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+    const trips = `state,miles,${q(col)},${q(col.toUpperCase())}\nTX,100,1,2\n`;
+    const jsErr = core.runTool(trips, { fuelText: baseFuel, ratesText: baseRates, json: true });
+    const pyErr = runCliExpectError(["--json"], { trips, fuel: baseFuel, rates: baseRates }, { trips: ".csv", fuel: ".csv", rates: ".json" });
+    assert.equal(jsErr, pyErr, `duplicate CSV column mismatch for ${JSON.stringify(col)}`);
+  }
+});
