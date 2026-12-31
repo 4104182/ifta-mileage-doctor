@@ -933,7 +933,14 @@ var reportText = null;
 var reportCsv = null;
 function formatSelectedCsv(csvText) {
   if (!csvText || !(rawCsvEl && rawCsvEl.checked)) { return csvText; }
-  return csvText.replace(/(^|,)'(-\d+\.\d{2})(?=,|\r?\n|$)/gm, "$1$2");
+  return csvText.split(/(\r?\n)/).map(function (part, idx) {
+    if (idx === 0 || part === "\n" || part === "\r\n" || !part) { return part; }
+    var cols = part.split(",");
+    for (var i = 1; i < cols.length; i++) {
+      cols[i] = cols[i].replace(/^'(-\d+(?:\.\d+)?)$/, "$1");
+    }
+    return cols.join(",");
+  }).join("");
 }
 var reportIsJson = false;
 var reportInputs = null;

@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from ifta_mileage_doctor import InputError, load_fuel, load_rates, load_trips
+from ifta_mileage_doctor import InputError, csv_safe_cell, load_fuel, load_rates, load_trips, parse_state
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -180,7 +180,7 @@ class BoundedReadSafetyTests(unittest.TestCase):
     def test_read_file_rejects_invalid_paths(self):
         import ifta_mileage_doctor as doctor
         for bad in (None, "bad\x00path"):
-            with self.assertRaisesRegex(doctor.InputError, "invalid path"):
+            with self.assertRaisesRegex(InputError, "invalid path"):
                 doctor.read_file(bad, "trips")
 
     def test_read_file_rejects_oversized_and_directory(self):
@@ -189,9 +189,9 @@ class BoundedReadSafetyTests(unittest.TestCase):
             big = os.path.join(tmp, "big.json")
             with open(big, "wb") as handle:
                 handle.write(b"x" * 17)
-            with self.assertRaisesRegex(doctor.InputError, "exceeds 16 bytes"):
+            with self.assertRaisesRegex(InputError, "exceeds 16 bytes"):
                 doctor.read_file(big, "trips", max_bytes=16)
-            with self.assertRaisesRegex(doctor.InputError, "regular file required"):
+            with self.assertRaisesRegex(InputError, "regular file required"):
                 doctor.read_file(tmp, "trips")
 
     def test_read_file_rejects_symlink(self):
@@ -205,7 +205,7 @@ class BoundedReadSafetyTests(unittest.TestCase):
                 os.symlink(target, link)
             except (AttributeError, NotImplementedError, OSError):
                 self.skipTest("symlinks unavailable")
-            with self.assertRaisesRegex(doctor.InputError, "symlinks are not allowed"):
+            with self.assertRaisesRegex(InputError, "symlinks are not allowed"):
                 doctor.read_file(link, "trips")
 
     def test_read_trips_stdin_rejects_oversized(self):
@@ -213,9 +213,24 @@ class BoundedReadSafetyTests(unittest.TestCase):
         from unittest import mock
         fake = io.TextIOWrapper(io.BytesIO(b"a" * 17), encoding="utf-8")
         with mock.patch.object(doctor.sys, "stdin", fake):
-            with self.assertRaisesRegex(doctor.InputError, "exceeds 16 bytes"):
+            with self.assertRaisesRegex(InputError, "exceeds 16 bytes"):
                 doctor.read_trips_stdin(max_bytes=16)
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestFormulaStateAndCsvSafety(unittest.TestCase):
+    def test_formula_prefixed_state_codes_are_rejected(self):
+        for bad_state in ("=TX", "+1", "-5", "@A", "\tX", "\rX", "'-12.34", "-TX"):
+            with self.subTest(state=bad_state):
+                with self.assertRaises(InputError):
+                    parse_state(bad_state, "trip[0]")
+
+    def test_csv_safe_cell_keeps_non_numeric_formulas_prefixed(self):
+        for val in ("=SUM(1,1)", "+1.00", "-TX", "@A1", "\t1", "\r2", "-5", "-12.345"):
+            with self.subTest(val=val):
+                self.assertEqual(csv_safe_cell(val), "'" + val)
+        self.assertEqual(csv_safe_cell("TX"), "TX")
+        self.assertEqual(csv_safe_cell("12.34"), "12.34")
