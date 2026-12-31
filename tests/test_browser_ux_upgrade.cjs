@@ -29,7 +29,10 @@ function harness() {
       this.files = [];
       this.classList = new ClassList();
       this.listeners = new Map();
+      this.attrs = new Map();
     }
+    setAttribute(name, val) { this.attrs.set(name, String(val)); }
+    getAttribute(name) { return this.attrs.has(name) ? this.attrs.get(name) : null; }
     get value() { return this._value; }
     set value(val) {
       this._value = val;
@@ -52,7 +55,7 @@ function harness() {
     "input", "fuel", "rates", "quarter", "state", "check", "json",
     "output", "csv-preview-details", "csv-preview",
     "summary-strip", "kpi-mpg", "kpi-quarter", "kpi-miles", "kpi-gallons", "kpi-tax", "kpi-tax-note", "check-badge",
-    "run", "sample", "reset", "copy", "download", "download-csv", "raw-csv",
+    "run", "sample", "reset", "copy", "copy-status", "download", "download-csv", "raw-csv",
   ];
   const els = Object.fromEntries(ids.map((id) => [id, new Element(id)]));
   els.download.disabled = true;
@@ -413,4 +416,48 @@ test("Copy report falls back to execCommand when navigator.clipboard is unavaila
   assert.equal(removed.length, 2);
   timers.pop()();
   assert.equal(els.copy.textContent, "Copy report");
+});
+
+test("aria-live error/copy-feedback banners update and reset cleanly on valid recalculation", async () => {
+  assert.match(html, /id="copy-status"[^>]*role="status"[^>]*aria-live="polite"/);
+  assert.match(html, /id="output"[^>]*aria-live="polite"[^>]*role="status"/);
+
+  const h = harness();
+  // Trigger invalid input error -> output switches to alert/assertive + error class
+  h.els.input.value = "not valid json";
+  h.els.run.dispatch("click");
+  assert.match(h.els.output.textContent, /^error: /);
+  assert.equal(h.els.output.getAttribute("role"), "alert");
+  assert.equal(h.els.output.getAttribute("aria-live"), "assertive");
+  assert.equal(h.els.output.classList.contains("output-error"), true);
+  assert.equal(h.els["copy-status"].textContent, "");
+
+  // Valid recalculation clears error state back to polite status
+  h.els.sample.dispatch("click");
+  h.els.run.dispatch("click");
+  assert.match(h.els.output.textContent, /Fleet MPG: 8\.00/);
+  assert.equal(h.els.output.getAttribute("role"), "status");
+  assert.equal(h.els.output.getAttribute("aria-live"), "polite");
+  assert.equal(h.els.output.classList.contains("output-error"), false);
+
+  // Copy success announces via #copy-status and clears on edit/reset
+  h.els.copy.dispatch("click");
+  await new Promise((r) => setImmediate(r));
+  assert.equal(h.els["copy-status"].textContent, "Report copied to clipboard.");
+
+  h.els.quarter.value = "2026-Q4";
+  h.els.quarter.dispatch("input");
+  assert.equal(h.els["copy-status"].textContent, "");
+
+  // Copy rejection announces failure via #copy-status
+  h.context.navigator.clipboard.writeText = () => Promise.reject(new Error("denied"));
+  h.els.run.dispatch("click");
+  h.els.copy.dispatch("click");
+  await new Promise((r) => setImmediate(r));
+  assert.equal(h.els["copy-status"].textContent, "Could not copy report to clipboard.");
+
+  h.els.reset.dispatch("click");
+  assert.equal(h.els["copy-status"].textContent, "");
+  assert.equal(h.els.output.getAttribute("role"), "status");
+  assert.equal(h.els.output.getAttribute("aria-live"), "polite");
 });
