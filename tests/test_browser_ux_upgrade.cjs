@@ -632,3 +632,20 @@ test("Copy report catches synchronous clipboard.writeText throw", () => {
   assert.equal(h.els.copy.textContent, "Copy failed");
   assert.equal(h.els["copy-status"].textContent, "Could not copy report to clipboard.");
 });
+
+test("file loader fails cleanly when FileReader yields null or undefined result", () => {
+  for (const bad of [null, undefined]) {
+    const h = harness();
+    h.context.FileReader = class {
+      readAsArrayBuffer() {
+        this.result = bad;
+        this.onload();
+      }
+    };
+    h.els.file.dispatch("change", { target: { files: [{ name: "trips.json" }] } });
+    assert.equal(h.els.input.value, "");
+    assert.equal(h.els["file-status"].textContent, "Read failed");
+    assert.equal(h.els.run.disabled, false);
+    assert.equal(h.els.download.disabled, true);
+  }
+});
