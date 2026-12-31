@@ -150,3 +150,21 @@ test("rejects extreme exponent spans when adding decimal values", () => {
   });
   assert.match(extremeSpan, /^error: numeric input exceeds supported arithmetic limits\n$/);
 });
+
+test("normalizes negative zero string rates to positive zero matching Python CLI", () => {
+  const fromDict = run({
+    tripsText: JSON.stringify([{ state: "TX", miles: 100 }]),
+    fuelText: JSON.stringify([{ state: "TX", gallons: 10 }]),
+    ratesText: '{"TX":"-0.00"}',
+    json: true,
+  });
+  assert.equal(JSON.parse(fromDict).states.TX.rate, "0.00");
+
+  const fromList = run({
+    tripsText: JSON.stringify([{ state: "TX", miles: 100 }]),
+    fuelText: JSON.stringify([{ state: "TX", gallons: 10 }]),
+    ratesText: '[{"state":"TX","rate":"-0"}]',
+    json: true,
+  });
+  assert.equal(JSON.parse(fromList).states.TX.rate, "0.00");
+});
