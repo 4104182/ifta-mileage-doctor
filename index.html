@@ -1417,11 +1417,15 @@ if (copyEl && copyEl.addEventListener) {
 }
 function triggerDownload(content, filename, mime) {
   var blob = new Blob([content], { type: mime });
+  var url = URL.createObjectURL(blob);
   var a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
+  a.href = url;
   a.download = filename;
-  a.click();
-  URL.revokeObjectURL(a.href);
+  try {
+    a.click();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 runEl.addEventListener("click", runReport);
 downloadEl.addEventListener("click", function () {

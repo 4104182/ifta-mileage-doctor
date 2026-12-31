@@ -199,3 +199,10 @@ test("stale inputs and errors block CSV download", () => {
   h.click("download-csv");
   assert.equal(h.downloads.length, before);
 });
+
+test("triggerDownload always revokes object URL via try/finally", () => {
+  const html = require("fs").readFileSync(require("path").join(__dirname, "..", "index.html"), "utf8");
+  const match = html.match(/function triggerDownload\([\s\S]*?\n\}/);
+  assert.ok(match, "triggerDownload not found");
+  assert.match(match[0], /try\s*\{\s*a\.click\(\);\s*\}\s*finally\s*\{\s*URL\.revokeObjectURL\(url\);\s*\}/);
+});
