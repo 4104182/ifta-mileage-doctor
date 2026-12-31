@@ -250,6 +250,10 @@ Dec.prototype.cmp = function (other) {
   var s2 = other.isZero() ? 0 : (other.neg ? -1 : 1);
   if (s1 !== s2) { return s1 < s2 ? -1 : 1; }
   if (s1 === 0) { return 0; }
+  var span = Math.abs(this.exp - other.exp);
+  if (span > 1000) {
+    throw new InputError("numeric input exceeds supported arithmetic limits");
+  }
   var e = Math.min(this.exp, other.exp);
   var c1 = this.coef * (10n ** BigInt(this.exp - e));
   var c2 = other.coef * (10n ** BigInt(other.exp - e));
@@ -257,6 +261,14 @@ Dec.prototype.cmp = function (other) {
   return s1 === 1 ? c : -c;
 };
 Dec.prototype.add = function (other) {
+  if (this.isZero() && other.isZero()) {
+    return new Dec(this.neg && other.neg, 0n, Math.min(this.exp, other.exp));
+  }
+  if (this.isZero()) { return other.clone(); }
+  if (other.isZero()) { return this.clone(); }
+  if (Math.abs(this.exp - other.exp) > 1000) {
+    throw new InputError("numeric input exceeds supported arithmetic limits");
+  }
   var e = Math.min(this.exp, other.exp);
   var c1 = this.coef * (10n ** BigInt(this.exp - e)) * (this.neg ? -1n : 1n);
   var c2 = other.coef * (10n ** BigInt(other.exp - e)) * (other.neg ? -1n : 1n);
