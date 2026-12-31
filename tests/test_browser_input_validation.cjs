@@ -99,3 +99,29 @@ test("rejects duplicate JSON object members matching Python CLI", () => {
   });
   assert.doesNotMatch(siblingKeysOk, /^error:/);
 });
+
+test("rejects values exceeding Python 28-digit Decimal quantize precision and extreme exponents", () => {
+  const fuel = JSON.stringify([{ state: "TX", gallons: 10 }]);
+  const rates = JSON.stringify({ TX: 0.2 });
+
+  const okAtLimit = run({
+    tripsText: JSON.stringify([{ state: "TX", miles: "1e25" }]),
+    fuelText: fuel,
+    ratesText: rates,
+  });
+  assert.doesNotMatch(okAtLimit, /^error:/);
+
+  const overLimit = run({
+    tripsText: JSON.stringify([{ state: "TX", miles: "1e27" }]),
+    fuelText: fuel,
+    ratesText: rates,
+  });
+  assert.match(overLimit, /^error: numeric input exceeds supported arithmetic limits\n$/);
+
+  const hugeExp = run({
+    tripsText: JSON.stringify([{ state: "TX", miles: "1e1000000" }]),
+    fuelText: fuel,
+    ratesText: rates,
+  });
+  assert.match(hugeExp, /^error: numeric input exceeds supported arithmetic limits\n$/);
+});

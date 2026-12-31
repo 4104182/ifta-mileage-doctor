@@ -224,7 +224,13 @@ Dec.parse = function (text) {
   else if (s.charAt(0) === "-") { neg = true; s = s.slice(1); }
   var expPart = 0;
   var ei = s.search(/[eE]/);
-  if (ei >= 0) { expPart = parseInt(s.slice(ei + 1), 10); s = s.slice(0, ei); }
+  if (ei >= 0) {
+    expPart = parseInt(s.slice(ei + 1), 10);
+    if (!Number.isFinite(expPart) || Math.abs(expPart) > 10000) {
+      throw new InputError("numeric input exceeds supported arithmetic limits");
+    }
+    s = s.slice(0, ei);
+  }
   var digits, exp;
   var di = s.indexOf(".");
   if (di >= 0) { digits = s.slice(0, di) + s.slice(di + 1); exp = expPart - (s.length - di - 1); }
@@ -294,7 +300,12 @@ Dec.prototype.div = function (other) {
 Dec.prototype.quantize = function (targetExp, halfUp) {
   var diff = this.exp - targetExp;
   if (diff === 0) { return this.clone(); }
-  if (diff > 0) { return new Dec(this.neg, this.coef * (10n ** BigInt(diff)), targetExp); }
+  if (diff > 0) {
+    if (this.coef !== 0n && this.coef.toString().length + diff > 28) {
+      throw new InputError("numeric input exceeds supported arithmetic limits");
+    }
+    return new Dec(this.neg, this.coef * (10n ** BigInt(diff)), targetExp);
+  }
   var divisor = 10n ** BigInt(-diff);
   var q = this.coef / divisor;
   var r = this.coef % divisor;
@@ -303,6 +314,9 @@ Dec.prototype.quantize = function (targetExp, halfUp) {
   if (halfUp) { up = twice >= divisor; }
   else { up = twice > divisor || (twice === divisor && q % 2n === 1n); }
   if (up) { q += 1n; }
+  if (q !== 0n && q.toString().length > 28) {
+    throw new InputError("numeric input exceeds supported arithmetic limits");
+  }
   return new Dec(this.neg, q, targetExp);
 };
 Dec.prototype.toString = function () {
@@ -966,37 +980,35 @@ window.exportMeta = exportMeta;
 
 window.runToolCsv = function (inputText, options) {
   options = options || {};
-  var computed;
   try {
-    computed = computeDisplayResult(inputText, options);
+    var computed = computeDisplayResult(inputText, options);
+    return formatCsv(computed.display);
   } catch (e) {
     if (e instanceof InputError) { return "error: " + e.message + "\n"; }
     throw e;
   }
-  return formatCsv(computed.display);
 };
 
 window.runTool = function (inputText, options) {
   options = options || {};
-  var computed;
   try {
-    computed = computeDisplayResult(inputText, options);
+    var computed = computeDisplayResult(inputText, options);
+    var out;
+    if (options.json) {
+      out = JSON.stringify(returnToJson(computed.display), null, 2) + "\n";
+    } else {
+      out = formatText(computed.display);
+      if (options.check) {
+        var reasons = checkReasons(computed.result);
+        if (reasons.length) { out += "CHECK FAILED: " + reasons.join("; ") + "\n"; }
+        else { out += "CHECK PASSED: all states with miles have rates, no fuel in states with no miles\n"; }
+      }
+    }
+    return out;
   } catch (e) {
     if (e instanceof InputError) { return "error: " + e.message + "\n"; }
     throw e;
   }
-  var out;
-  if (options.json) {
-    out = JSON.stringify(returnToJson(computed.display), null, 2) + "\n";
-  } else {
-    out = formatText(computed.display);
-    if (options.check) {
-      var reasons = checkReasons(computed.result);
-      if (reasons.length) { out += "CHECK FAILED: " + reasons.join("; ") + "\n"; }
-      else { out += "CHECK PASSED: all states with miles have rates, no fuel in states with no miles\n"; }
-    }
-  }
-  return out;
 };
 </script>
 
