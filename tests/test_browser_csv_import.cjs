@@ -251,3 +251,23 @@ test("rejects trailing characters after closing CSV quote matching CLI", () => {
     assert.equal(out, "error: trips: invalid CSV: ',' expected after '\"'\n");
   }
 });
+
+test("loadCsvTotals preserves embedded BOM to match Python str.strip()", () => {
+  const core = loadCore();
+  const validFuel = "state,gallons\nTX,10\n";
+  const validRates = '{"TX": 0.20}';
+
+  const bomCases = [
+    ["double-BOM header", "\uFEFF\uFEFFstate,miles\nTX,100\n"],
+    ["BOM-only leading line", "\uFEFF\uFEFF\nstate,miles\nTX,100\n"],
+    ["BOM-only extra column", "state,miles\nTX,100,\uFEFF\n"],
+    ["BOM-only state cell", "state,miles\n\uFEFF,100\n"],
+    ["BOM-only miles cell", "state,miles\nTX,\uFEFF\n"],
+  ];
+  for (const [name, trips] of bomCases) {
+    const cli = runCliError(trips, validFuel, validRates, { tripsExt: ".csv", fuelExt: ".csv" });
+    assert.equal(cli.status, 2, `${name}: expected CLI exit 2`);
+    const browser = core.runTool(trips, { fuelText: validFuel, ratesText: validRates });
+    assert.equal(browser, cli.stderr, `${name}: browser vs CLI error mismatch`);
+  }
+});
