@@ -499,3 +499,14 @@ test("header highlights offline zero-upload mode and JSON/CSV support above the 
   assert.match(html, /<header>[\s\S]*?100% offline in your browser[\s\S]*?zero uploads[\s\S]*?<\/header>/);
   assert.equal(scripts.length, 2);
 });
+
+test("print stylesheet produces a clean PDF/print report by hiding input chrome", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  assert.match(html, /@media print\s*\{/);
+  assert.match(html, /\.dropzone[\s\S]*display:\s*none\s*!important;/);
+  assert.match(html, /pre#output\s*\{[^}]*background:\s*#ffffff;/);
+  const scriptMatches = html.match(/<script\b/gi) || [];
+  assert.equal(scriptMatches.length, 2);
+});
