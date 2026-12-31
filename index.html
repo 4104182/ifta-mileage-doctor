@@ -1149,8 +1149,12 @@ function updateSummaryStrip(summary, checkEnabled) {
   var rawTax = summary.grand_total_tax;
   if (rawTax === null || rawTax === undefined) {
     setStatus(kpiTaxEl, "n/a");
-    var missing = Array.isArray(summary.missing_rates) ? summary.missing_rates : [];
-    setStatus(kpiTaxNoteEl, missing.length ? ("Missing rate: " + missing.join(", ")) : "Rate required");
+    var unknown = (summary.states && typeof summary.states === "object")
+      ? Object.keys(summary.states).sort().filter(function (s) {
+          return summary.states[s] && summary.states[s].tax_due === null;
+        })
+      : (Array.isArray(summary.missing_rates) ? summary.missing_rates : []);
+    setStatus(kpiTaxNoteEl, unknown.length ? ("Missing rate: " + unknown.join(", ")) : "Rate required");
   } else {
     var taxStr = String(rawTax);
     var isNegativeZero = taxStr.charAt(0) === "-" && !/[1-9]/.test(taxStr.slice(1));
