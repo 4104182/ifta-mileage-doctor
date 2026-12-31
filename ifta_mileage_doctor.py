@@ -654,7 +654,7 @@ def main(argv=None):
             display["unaccounted_fuel_states"] = (
                 [args.state] if entry["miles"] <= 0 and entry["tax_paid_gallons"] > 0 else [])
     if args.format == "json":
-        print(json.dumps(return_to_json(display), indent=2))
+        print(json.dumps(return_to_json(display), indent=2, allow_nan=False))
     elif args.format == "csv":
         print(format_csv(display, safe=args.csv_safe), end="")
     else:
