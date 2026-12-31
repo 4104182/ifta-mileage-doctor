@@ -39,7 +39,8 @@
   .secondary { background: #eef2f7; color: #0b1f3a; border: 1px solid #c8d2de; }
   .secondary:hover { background: #e2eaf3; }
   #download { background: #d4a72c; color: #0b1f3a; font-weight: 600; }
-  button:disabled { opacity: .6; cursor: not-allowed; }\n  pre { background: #0b1f3a; color: #e8eef6; padding: 16px; border-radius: 8px; overflow-x: auto; font-size: 13px; line-height: 1.5; min-height: 60px; white-space: pre; }
+  button:disabled { opacity: .6; cursor: not-allowed; }
+  pre { background: #0b1f3a; color: #e8eef6; padding: 16px; border-radius: 8px; overflow-x: auto; font-size: 13px; line-height: 1.5; min-height: 60px; white-space: pre; }
   footer { max-width: 960px; margin: 0 auto 30px; padding: 0 16px; color: #5a6a7d; font-size: 13px; text-align: center; }
   footer a { color: #0b1f3a; }
   .hint { font-weight: 400; color: #5a6a7d; font-size: 12px; }
@@ -449,7 +450,8 @@ function assertNoDuplicateJsonKeys(raw, label) {
     if (ch === 123) {
       i += 1;
       skipWs();
-      if (i < len && raw.charCodeAt(i) === 125) { i += 1; return; }\n      var seen = Object.create(null);
+      if (i < len && raw.charCodeAt(i) === 125) { i += 1; return; }
+      var seen = Object.create(null);
       while (i < len) {
         skipWs();
         var key = readString();
@@ -1101,7 +1103,8 @@ function setStatus(el, text) {
   if (el) { el.textContent = text; }
 }
 function setOutputErrorState(isError) {
-  if (!outputEl) { return; }\n  if (outputEl.classList) {
+  if (!outputEl) { return; }
+  if (outputEl.classList) {
     if (isError) { outputEl.classList.add("output-error"); }
     else { outputEl.classList.remove("output-error"); }
   }
