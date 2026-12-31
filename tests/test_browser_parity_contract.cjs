@@ -513,3 +513,20 @@ test("pyRepr escapes zero-width format chars to match Python CLI", () => {
     assert.equal(jsErr, pyErr, `pyRepr mismatch for U+${ch.charCodeAt(0).toString(16).toUpperCase()}`);
   }
 });
+
+test("pyRepr escapes ASCII/C1 control, separator, and format chars to match Python CLI", () => {
+  const core = loadPureCore();
+  const baseFuel = '[{"state":"TX","gallons":20}]';
+  const baseRates = '{"TX":"0.20"}';
+
+  for (const ch of [
+    "\x00", "\x07", "\x08", "\x0b", "\x0c", "\x1b", "\x1f",
+    "\x7f", "\x85", "\xa0", "\xad",
+    "\u2028", "\u2029", "\u202a", "\u202e", "\u2060", "\u2061",
+  ]) {
+    const csv = `state,miles\nT${ch}X,100\n`;
+    const jsErr = core.runTool(csv, { fuelText: baseFuel, ratesText: baseRates, json: true });
+    const pyErr = runCliExpectError(["--json"], { trips: csv, fuel: baseFuel, rates: baseRates }, { trips: ".csv", fuel: ".json", rates: ".json" });
+    assert.equal(jsErr, pyErr, `pyRepr mismatch for U+${ch.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}`);
+  }
+});
