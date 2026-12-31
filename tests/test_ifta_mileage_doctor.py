@@ -529,3 +529,13 @@ class CsvBlankLineRowNumberTests(unittest.TestCase):
     def test_interior_blank_line_preserves_row_number_in_error(self):
         with self.assertRaisesRegex(InputError, r"trip TX \(row 3\)"):
             load_trips_csv("state,miles\n\nTX,bad\n")
+
+
+class NegativeZeroRateNormalizationTests(unittest.TestCase):
+    def test_load_rates_normalizes_negative_zero_in_dict_and_list(self):
+        dict_rates = load_rates('{"TX": -0.0, "OK": "-0.00"}')
+        self.assertEqual(f"{dict_rates['TX']:.2f}", "0.00")
+        self.assertEqual(f"{dict_rates['OK']:.2f}", "0.00")
+        list_rates = load_rates('[{"state": "TX", "rate": -0.0}, {"state": "OK", "rate": "-0"}]')
+        self.assertEqual(f"{list_rates['TX']:.2f}", "0.00")
+        self.assertEqual(f"{list_rates['OK']:.2f}", "0.00")

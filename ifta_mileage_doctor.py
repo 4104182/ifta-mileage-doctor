@@ -292,7 +292,7 @@ def load_rates(text):
             rate = parse_decimal(rate_raw, "rate", f"rate {state}")
             if rate < 0:
                 raise InputError(f"rate {state}: rate must not be negative: {rate_raw!r}")
-            rates[state] = rate
+            rates[state] = rate + Decimal("0")
         return rates
     if isinstance(data, list):
         for index, raw in enumerate(data):
@@ -310,7 +310,7 @@ def load_rates(text):
             rate = parse_decimal(raw["rate"], "rate", label)
             if rate < 0:
                 raise InputError(f"{label}: rate must not be negative: {raw['rate']!r}")
-            rates[state] = rate
+            rates[state] = rate + Decimal("0")
         return rates
     raise InputError(
         "rates: JSON top level must be an object mapping state codes to rates, "
