@@ -575,3 +575,14 @@ test("duplicate CSV column error uses pyRepr to match Python CLI", () => {
     assert.equal(jsErr, pyErr, `duplicate CSV column mismatch for ${JSON.stringify(col)}`);
   }
 });
+
+test("looksLikeCsv routes U+0085-prefixed JSON to JSON parser matching Python CLI", () => {
+  const core = loadPureCore();
+  const trips = '\u0085[{"state":"TX","miles":100}]';
+  const fuel = '[{"state":"TX","gallons":20}]';
+  const rates = '{"TX":"0.20"}';
+  const jsErr = core.runTool(trips, { fuelText: fuel, ratesText: rates, json: true });
+  const pyErr = runCliExpectError(["--json"], { trips, fuel, rates });
+  assert.match(jsErr, /^error: trips: invalid JSON:/);
+  assert.match(pyErr, /^error: trips: invalid JSON:/);
+});
