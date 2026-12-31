@@ -218,3 +218,24 @@ test("CSV and JSON scalar error cases match Python CLI byte-for-byte", () => {
     "error: trips: invalid CSV: unterminated quoted field\n"
   );
 });
+
+test("single-column CSV header is recognized with any supported line ending", () => {
+  const core = loadCore();
+  for (const newline of ["\n", "\r\n", "\r"]) {
+    for (const [header, missing] of [["state", "miles"], [" Miles ", "state"]]) {
+      assert.equal(core.runTool(header + newline + "placeholder" + newline, {}),
+        "error: trips: CSV missing required column '" + missing + "'\n");
+    }
+  }
+});
+
+test("counts CR, LF and CRLF blank lines before CSV headers", () => {
+  const core = loadCore();
+  for (const [prefix, row] of [
+    ["\r", 3], ["\r\r", 4], ["\uFEFF \r", 3], [" \r\t\r\n\n \r", 6],
+    ["\n\n", 4], ["\r\n\r\n", 4],
+  ]) {
+    assert.equal(core.runTool(prefix + "state,miles\rA,B,extra\r", {}),
+      "error: trip row " + row + ": unexpected extra CSV column(s); quote values containing commas\n");
+  }
+});

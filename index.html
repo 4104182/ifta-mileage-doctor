@@ -382,7 +382,7 @@ function looksLikeCsv(text) {
   var ch = s.charAt(0);
   if (ch === "[" || ch === "{") { return false; }
   if (s.indexOf(",") >= 0) { return true; }
-  var firstLine = s.split(/\r?\n/, 1)[0].trim().toLowerCase();
+  var firstLine = s.split(/\r\n|\r|\n/, 1)[0].trim().toLowerCase();
   return firstLine === "state" || firstLine === "miles" || firstLine === "gallons";
 }
 
@@ -455,11 +455,11 @@ function loadCsvTotals(text, valueField, label) {
   var offset = 0;
   var stream = s;
   while (true) {
-    var nl = stream.indexOf("\n");
+    var nl = stream.search(/[\r\n]/);
     var head = nl === -1 ? stream : stream.slice(0, nl);
     if (head.trim()) { break; }
     offset += 1;
-    stream = nl === -1 ? "" : stream.slice(nl + 1);
+    stream = nl === -1 ? "" : stream.slice(nl + (stream.slice(nl, nl + 2) === "\r\n" ? 2 : 1));
   }
   var rows = parseCsvRows(stream, label + "s");
   if (!rows.length || !rows[0].length) {
@@ -1038,11 +1038,13 @@ function invalidateReport(message) {
 function isAnyFilePending() {
   return fileLoaders.some(function (loader) { return loader.pending; });
 }
-function pendingMessage() {
-  for (var i = 0; i < fileLoaders.length; i += 1) {
-    if (fileLoaders[i].pending) { return fileLoaders[i].readingMsg; }
-  }
-  return null;
+function fileStatusMessage() {
+  var messages = [];
+  fileLoaders.forEach(function (loader) {
+    if (loader.pending) { messages.push(loader.readingMsg); }
+    else if (loader.notice) { messages.push(loader.notice); }
+  });
+  return messages.join("\n") || needsRun;
 }
 function syncRunDisabled() {
   runEl.disabled = isAnyFilePending();
@@ -1055,10 +1057,12 @@ function attachFileLoader(fileInput, textArea, dropzoneEl, statusEl, readingMsg,
   var loader = {
     revision: 0,
     pending: false,
+    notice: null,
     readingMsg: readingMsg,
     cancel: function () {
       loader.revision += 1;
       loader.pending = false;
+      loader.notice = null;
       if (fileInput) { fileInput.value = ""; }
       if (dropzoneEl && dropzoneEl.classList) { dropzoneEl.classList.remove("drag-active"); }
       setStatus(statusEl, "");
@@ -1068,7 +1072,7 @@ function attachFileLoader(fileInput, textArea, dropzoneEl, statusEl, readingMsg,
   function onTextEdit() {
     loader.cancel();
     syncRunDisabled();
-    invalidateReport(pendingMessage() || needsRun);
+    invalidateReport(fileStatusMessage());
   }
   textArea.addEventListener("input", onTextEdit);
   textArea.addEventListener("change", onTextEdit);
@@ -1076,24 +1080,28 @@ function attachFileLoader(fileInput, textArea, dropzoneEl, statusEl, readingMsg,
     if (!f) {
       if (loader.pending) {
         loader.cancel();
+        loader.notice = cancelledMsg;
+        setStatus(statusEl, "Read cancelled");
         syncRunDisabled();
-        invalidateReport(pendingMessage() || cancelledMsg);
+        invalidateReport(fileStatusMessage());
       }
       return;
     }
     var fileName = f && f.name ? String(f.name) : "selected file";
     var revision = ++loader.revision;
     loader.pending = true;
+    loader.notice = null;
     syncRunDisabled();
     textArea.value = "";
     setStatus(statusEl, "Reading " + fileName + "…");
-    invalidateReport(readingMsg);
+    invalidateReport(fileStatusMessage());
     function failed() {
       if (revision !== loader.revision || !loader.pending) { return; }
       loader.cancel();
+      loader.notice = failedMsg;
       syncRunDisabled();
       setStatus(statusEl, "Read failed");
-      invalidateReport(pendingMessage() || failedMsg);
+      invalidateReport(fileStatusMessage());
     }
     try {
       var reader = new FileReader();
@@ -1103,7 +1111,7 @@ function attachFileLoader(fileInput, textArea, dropzoneEl, statusEl, readingMsg,
         textArea.value = String(reader.result);
         setStatus(statusEl, "Loaded: " + fileName);
         syncRunDisabled();
-        invalidateReport(pendingMessage() || needsRun);
+        invalidateReport(fileStatusMessage());
       };
       reader.onerror = failed;
       reader.onabort = failed;
@@ -1170,7 +1178,7 @@ attachFileLoader(
 );
 [quarterEl, stateEl, checkEl, jsonEl].forEach(function (element) {
   function change() {
-    invalidateReport(pendingMessage() || needsRun);
+    invalidateReport(fileStatusMessage());
   }
   element.addEventListener("input", change);
   element.addEventListener("change", change);
