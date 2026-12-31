@@ -368,7 +368,7 @@ function pyRepr(v) {
   if (v === true) { return "True"; }
   if (v === false) { return "False"; }
   if (typeof v === "string") {
-    return "'" + v.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/\t/g, "\\t") + "'";
+    return "'" + v.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/\t/g, "\\t").replace(/\uFEFF/g, "\\ufeff") + "'";
   }
   if (typeof v === "number") { return String(v); }
   if (Array.isArray(v)) { return "[" + v.map(pyRepr).join(", ") + "]"; }
@@ -594,7 +594,7 @@ function parseCsvRows(text, label) {
 function loadCsvTotals(text, valueField, label) {
   var s = String(text || "");
   if (s.charCodeAt(0) === 0xFEFF) { s = s.slice(1); }
-  if (!s.trim()) {
+  if (!pyTrim(s)) {
     throw new InputError(label + "s: CSV input is empty");
   }
   var offset = 0;
@@ -602,7 +602,7 @@ function loadCsvTotals(text, valueField, label) {
   while (true) {
     var nl = stream.search(/[\r\n]/);
     var head = nl === -1 ? stream : stream.slice(0, nl);
-    if (head.trim()) { break; }
+    if (pyTrim(head)) { break; }
     offset += 1;
     stream = nl === -1 ? "" : stream.slice(nl + (stream.slice(nl, nl + 2) === "\r\n" ? 2 : 1));
   }
@@ -613,7 +613,7 @@ function loadCsvTotals(text, valueField, label) {
   var header = rows[0];
   var headerMap = Object.create(null);
   for (var c = 0; c < header.length; c += 1) {
-    var normalized = String(header[c]).trim().toLowerCase();
+    var normalized = pyTrim(String(header[c])).toLowerCase();
     if (!normalized) { continue; }
     if (normalized in headerMap) {
       throw new InputError(label + "s: duplicate CSV column '" + normalized + "'");
@@ -634,7 +634,7 @@ function loadCsvTotals(text, valueField, label) {
     if (row.length > header.length) {
       var hasExtra = false;
       for (var e = header.length; e < row.length; e += 1) {
-        if (String(row[e]).trim()) { hasExtra = true; break; }
+        if (pyTrim(String(row[e]))) { hasExtra = true; break; }
       }
       if (hasExtra) {
         throw new InputError(label + " row " + rowNum + ": unexpected extra CSV column(s); quote values containing commas");
@@ -642,18 +642,18 @@ function loadCsvTotals(text, valueField, label) {
     }
     var allBlank = true;
     for (var k = 0; k < row.length; k += 1) {
-      if (String(row[k]).trim()) { allBlank = false; break; }
+      if (pyTrim(String(row[k]))) { allBlank = false; break; }
     }
     if (allBlank) { continue; }
     var rowLabel = label + " row " + rowNum;
     var rawState = stateIdx < row.length ? row[stateIdx] : "";
-    if (!String(rawState).trim()) {
+    if (!pyTrim(String(rawState))) {
       throw new InputError(rowLabel + ": missing required field 'state'");
     }
     var state = parseState(String(rawState), rowLabel);
     rowLabel = label + " " + state + " (row " + rowNum + ")";
     var rawValue = valueIdx < row.length ? row[valueIdx] : "";
-    if (!String(rawValue).trim()) {
+    if (!pyTrim(String(rawValue))) {
       throw new InputError(rowLabel + ": missing required field '" + valueField + "'");
     }
     var amount = parseDecimal(String(rawValue), valueField, rowLabel);
