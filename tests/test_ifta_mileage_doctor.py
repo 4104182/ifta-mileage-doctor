@@ -268,6 +268,19 @@ class TestCsvSupport(unittest.TestCase):
             "TX": Decimal("25"),
         })
 
+    def test_load_csv_handles_cr_only_line_endings_and_blank_lines(self):
+        cr_csv = "state,miles\rTX,100\rOK,50\r"
+        self.assertEqual(
+            load_trips_csv(cr_csv),
+            {"TX": Decimal("100"), "OK": Decimal("50")},
+        )
+        # Leading blank CR lines preserve 1-based row numbers in errors.
+        with self.assertRaisesRegex(InputError, r"row 4"):
+            load_trips_csv("\r\rstate,miles\rTX,-1\r")
+        # Mixed CRLF/CR leading blank lines preserve row numbers too.
+        with self.assertRaisesRegex(InputError, r"row 4"):
+            load_trips_csv("\r\n\rstate,miles\rTX,-1\r")
+
     def test_load_csv_skips_leading_blank_lines(self):
         text = "\n  \nstate,miles\nTX,100\nOK,200\n"
         self.assertEqual(load_trips_csv(text), {
