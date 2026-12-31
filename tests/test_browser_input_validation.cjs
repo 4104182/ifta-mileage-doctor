@@ -69,3 +69,10 @@ for (const [name, state] of [
   assert.match(result, /^error: trip 0: state must be a two-letter code, got /);
  });
 }
+
+test("JSON field presence checks use own properties rather than prototype lookup", () => {
+  const html = require("fs").readFileSync(require("path").join(__dirname, "..", "index.html"), "utf8");
+  assert.match(html, /function hasOwn\(obj, key\)/);
+  assert.doesNotMatch(html, /"(state|miles|gallons|rate|rates)" in (raw|data)/);
+  assert.doesNotMatch(html, /\bkey in data\b/);
+});
