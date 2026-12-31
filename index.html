@@ -400,9 +400,11 @@ function loadJsonText(text, label, csvColumns) {
   }
 }
 
+function hasOwn(obj, key) { return Object.prototype.hasOwnProperty.call(obj, key); }
+
 function extractList(data, key, label) {
   if (Array.isArray(data)) { return data; }
-  if (data !== null && typeof data === "object" && key in data) {
+  if (data !== null && typeof data === "object" && hasOwn(data, key)) {
     if (!Array.isArray(data[key])) { throw new InputError(label + ": '" + key + "' must be a list"); }
     return data[key];
   }
@@ -571,10 +573,10 @@ function loadTrips(text) {
     if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
       throw new InputError(label + ": each trip must be an object, got " + typeName(raw));
     }
-    if (!("state" in raw)) { throw new InputError(label + ": missing required field 'state'"); }
+    if (!hasOwn(raw, "state")) { throw new InputError(label + ": missing required field 'state'"); }
     var state = parseState(raw.state, label);
     label = "trip " + state + " (entry " + index + ")";
-    if (!("miles" in raw)) { throw new InputError(label + ": missing required field 'miles'"); }
+    if (!hasOwn(raw, "miles")) { throw new InputError(label + ": missing required field 'miles'"); }
     var miles = parseDecimal(raw.miles, "miles", label);
     if (miles.cmp(Dec.ZERO) < 0) {
       throw new InputError(label + ": miles must not be negative: " + pyRepr(raw.miles));
@@ -594,10 +596,10 @@ function loadFuel(text) {
     if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
       throw new InputError(label + ": each fuel purchase must be an object, got " + typeName(raw));
     }
-    if (!("state" in raw)) { throw new InputError(label + ": missing required field 'state'"); }
+    if (!hasOwn(raw, "state")) { throw new InputError(label + ": missing required field 'state'"); }
     var state = parseState(raw.state, label);
     label = "fuel purchase " + state + " (entry " + index + ")";
-    if (!("gallons" in raw)) { throw new InputError(label + ": missing required field 'gallons'"); }
+    if (!hasOwn(raw, "gallons")) { throw new InputError(label + ": missing required field 'gallons'"); }
     var gallons = parseDecimal(raw.gallons, "gallons", label);
     if (gallons.cmp(Dec.ZERO) < 0) {
       throw new InputError(label + ": gallons must not be negative: " + pyRepr(raw.gallons));
@@ -609,7 +611,7 @@ function loadFuel(text) {
 
 function loadRates(text) {
   var data = loadJsonText(text, "rates");
-  if (data !== null && typeof data === "object" && !Array.isArray(data) && "rates" in data) {
+  if (data !== null && typeof data === "object" && !Array.isArray(data) && hasOwn(data, "rates")) {
     data = data.rates;
   }
   var rates = {};
@@ -633,13 +635,13 @@ function loadRates(text) {
       if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
         throw new InputError(label + ": each rate must be an object, got " + typeName(raw));
       }
-      if (!("state" in raw)) { throw new InputError(label + ": missing required field 'state'"); }
+      if (!hasOwn(raw, "state")) { throw new InputError(label + ": missing required field 'state'"); }
       var state = parseState(raw.state, label);
       if (Object.prototype.hasOwnProperty.call(rates, state)) {
         throw new InputError("rates: duplicate normalized state code " + state);
       }
       label = "rate " + state + " (entry " + index + ")";
-      if (!("rate" in raw)) { throw new InputError(label + ": missing required field 'rate'"); }
+      if (!hasOwn(raw, "rate")) { throw new InputError(label + ": missing required field 'rate'"); }
       var rate = parseDecimal(raw.rate, "rate", label);
       if (rate.cmp(Dec.ZERO) < 0) {
         throw new InputError(label + ": rate must not be negative: " + pyRepr(raw.rate));
