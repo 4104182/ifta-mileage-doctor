@@ -558,6 +558,7 @@ class BlankQuarterNormalizationTests(unittest.TestCase):
         trips = {"TX": Decimal("100")}
         fuel = {"TX": Decimal("10")}
         rates = {"TX": Decimal("0.20")}
+        from ifta_mileage_doctor import format_text
         for blank in (None, "", "   "):
             res = build_return(trips, fuel, rates, quarter=blank)
             self.assertIsNone(res["quarter"])

@@ -210,6 +210,6 @@ test("normalizes blank quarter labels to null and trims non-empty quarter matchi
   };
   assert.equal(JSON.parse(run({ ...base, quarter: "", json: true })).quarter, null);
   assert.equal(JSON.parse(run({ ...base, quarter: "   ", json: true })).quarter, null);
-  assert.equal(run({ ...base, quarter: "   " }).split("\n")[0], "IFTA quarterly return");
+  assert.equal(run({ ...base, quarter: "   ", json: false }).split("\n")[0], "IFTA quarterly return");
   assert.equal(JSON.parse(run({ ...base, quarter: "  2026-Q3  ", json: true })).quarter, "2026-Q3");
 });
