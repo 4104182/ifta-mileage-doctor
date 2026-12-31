@@ -69,5 +69,24 @@ class TestExamplesAndMetadata(unittest.TestCase):
         self.assertIn("error: trip TX (entry 0): miles must not be negative: -50", invalid.stderr)
 
 
+
+    def test_csv_examples_match_json_examples(self):
+        json_run = self._run(
+            str(EXAMPLES / "trips.json"),
+            "--fuel", str(EXAMPLES / "fuel.json"),
+            "--rates", str(EXAMPLES / "rates.json"),
+            "--quarter", "2026-Q3",
+        )
+        csv_run = self._run(
+            str(EXAMPLES / "trips.csv"),
+            "--fuel", str(EXAMPLES / "fuel.csv"),
+            "--rates", str(EXAMPLES / "rates.json"),
+            "--quarter", "2026-Q3",
+        )
+        self.assertEqual(json_run.returncode, 0, json_run.stderr)
+        self.assertEqual(csv_run.returncode, 0, csv_run.stderr)
+        self.assertEqual(csv_run.stdout, json_run.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()
