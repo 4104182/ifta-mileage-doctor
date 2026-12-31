@@ -343,3 +343,57 @@ test("formatSelectedCsv handles negative decimals outside 2 places and keeps hea
   const crlfOut = "state,tax_due\r\nOK,-12.345\r\n";
   assert.equal(runFormatSelectedCsv(crlfIn, true), crlfOut);
 });
+
+function runCliCsvFiles(args, files) {
+  const dir = mkdtempSync(join(tmpdir(), "ifta-csv-parity-"));
+  try {
+    const tripsPath = join(dir, "trips.csv");
+    const fuelPath = join(dir, "fuel.csv");
+    const ratesPath = join(dir, "rates.json");
+    writeFileSync(tripsPath, files.trips, "utf8");
+    writeFileSync(fuelPath, files.fuel, "utf8");
+    writeFileSync(ratesPath, files.rates, "utf8");
+    return execFileSync(
+      "python3",
+      ["-B", join(repoRoot, "ifta_mileage_doctor.py"), tripsPath, "--fuel", fuelPath, "--rates", ratesPath, ...args],
+      { encoding: "utf8" }
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("CSV inputs with UTF-8 BOM, CRLF, CR-only, and blank lines match CLI end-to-end (JSON, safe CSV, raw CSV)", () => {
+  const core = loadPureCore();
+  const buildFiles = (eol, bom) => ({
+    trips: bom + ["state,miles", "TX,2400", "", "OK,1200", "NM,600", "", "AZ,600", ""].join(eol),
+    fuel: bom + ["state,gallons", "TX,280", "OK,170", "", "NM,60", "AZ,90", ""].join(eol),
+    rates: JSON.stringify({ NM: "0.21", OK: "0.19", TX: "0.20" }),
+  });
+
+  for (const [label, eol, bom] of [
+    ["CRLF + BOM + blank lines", "\r\n", "\uFEFF"],
+    ["CR-only + BOM + blank lines", "\r", "\uFEFF"],
+    ["LF + blank lines", "\n", ""],
+  ]) {
+    const files = buildFiles(eol, bom);
+    const browserJson = core.runTool(files.trips, {
+      fuelText: files.fuel,
+      ratesText: files.rates,
+      json: true,
+    });
+    const cliJson = runCliCsvFiles(["--json"], files);
+    assert.equal(browserJson, cliJson, `JSON mismatch for ${label}`);
+    assert.deepEqual(Object.keys(JSON.parse(browserJson)).sort(), EXPECTED_JSON_KEYS);
+
+    const rawUi = runBrowserUiCsv({ files, rawCsv: true });
+    const rawCli = runCliCsvFiles(["--format", "csv"], files);
+    assert.equal(rawUi.downloaded, rawCli, `raw CSV download mismatch for ${label}`);
+    assert.equal(rawUi.preview + "\n", rawCli, `raw CSV preview mismatch for ${label}`);
+
+    const safeUi = runBrowserUiCsv({ files, rawCsv: false });
+    const safeCli = runCliCsvFiles(["--format", "csv", "--csv-safe"], files);
+    assert.equal(safeUi.downloaded, safeCli, `safe CSV download mismatch for ${label}`);
+    assert.equal(safeUi.preview + "\n", safeCli, `safe CSV preview mismatch for ${label}`);
+  }
+});
