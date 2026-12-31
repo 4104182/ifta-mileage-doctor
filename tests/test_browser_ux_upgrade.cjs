@@ -552,3 +552,13 @@ test("toggling raw-csv invalidates stale report when inputs changed without even
   assert.equal(h.els.copy.disabled, true);
   assert.equal(h.els.output.textContent, "Inputs changed. Run to create a new report.");
 });
+
+test("KPI summary strip lists unaccounted fuel states with unknown tax alongside missing rates", () => {
+  const h = harness();
+  h.els.input.value = JSON.stringify([{ state: "TX", miles: 100 }]);
+  h.els.fuel.value = JSON.stringify([{ state: "TX", gallons: 10 }, { state: "OK", gallons: 10 }]);
+  h.els.rates.value = JSON.stringify({ TX: 0.2 });
+  h.els.run.dispatch("click");
+  assert.equal(h.els["kpi-tax"].textContent, "n/a");
+  assert.equal(h.els["kpi-tax-note"].textContent, "Missing rate: OK");
+});
