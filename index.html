@@ -529,7 +529,7 @@ function looksLikeCsv(text) {
   s = s.trim();
   if (!s) { return false; }
   var ch = s.charAt(0);
-  if (ch === "[" || ch === "{") { return false; }
+  if (ch === "[" || ch === "{" || /^[\u0085]+\s*[\[{]/.test(s)) { return false; }
   if (s.indexOf(",") >= 0) { return true; }
   var firstLine = s.split(/\r\n|\r|\n/, 1)[0].trim().toLowerCase();
   return firstLine === "state" || firstLine === "miles" || firstLine === "gallons";
