@@ -76,3 +76,10 @@ test("JSON field presence checks use own properties rather than prototype lookup
   assert.doesNotMatch(html, /"(state|miles|gallons|rate|rates)" in (raw|data)/);
   assert.doesNotMatch(html, /\bkey in data\b/);
 });
+
+test("state and fleet_total_miles lookups use hasOwn", () => {
+  const html = require("fs").readFileSync(require("path").join(__dirname, "..", "index.html"), "utf8");
+  assert.doesNotMatch(html, /\bstate in ratesByState\b/);
+  assert.doesNotMatch(html, /"fleet_total_miles" in result/);
+  assert.doesNotMatch(html, /\bcode in result\.states\b/);
+});

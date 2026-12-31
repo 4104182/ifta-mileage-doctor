@@ -676,7 +676,7 @@ function buildReturn(milesByState, gallonsByState, ratesByState, quarter) {
     var taxPaid = gallonsByState[state] || new Dec(false, 0n, 0);
     var taxable = miles.div(mpgExact).quantize(-2, true);
     var net = taxable.sub(taxPaid);
-    var rate = (state in ratesByState) ? ratesByState[state] : null;
+    var rate = hasOwn(ratesByState, state) ? ratesByState[state] : null;
     var taxDue;
     if (rate === null && (miles.cmp(Dec.ZERO) > 0 || taxPaid.cmp(Dec.ZERO) > 0)) {
       taxDue = null; grandKnown = false;
@@ -723,7 +723,7 @@ function formatText(result) {
   if (result.quarter) { title += " for " + result.quarter; }
   lines.push(title);
   lines.push("");
-  if ("fleet_total_miles" in result) {
+  if (hasOwn(result, "fleet_total_miles")) {
     lines.push("Fleet MPG: " + fmt2(result.fleet_mpg) + " (fleet-wide: " +
       fmt2(result.fleet_total_miles) + " miles / " + fmt2(result.fleet_total_gallons) + " gallons)");
   } else {
@@ -858,7 +858,7 @@ function computeDisplayResult(inputText, options) {
   if (stateFilter) {
     var code = parseState(stateFilter, "--state");
     display = Object.assign({}, result);
-    if (!(code in result.states)) {
+    if (!hasOwn(result.states, code)) {
       display.fleet_total_miles = result.total_miles;
       display.fleet_total_gallons = result.total_gallons;
       display.states = {};
