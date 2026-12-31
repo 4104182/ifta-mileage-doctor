@@ -382,9 +382,78 @@ function parseState(value, label) {
   return raw.toUpperCase();
 }
 
+function assertNoDuplicateJsonKeys(raw, label) {
+  var i = 0;
+  var len = raw.length;
+  function skipWs() {
+    while (i < len) {
+      var c = raw.charCodeAt(i);
+      if (c === 32 || c === 9 || c === 10 || c === 13) { i += 1; } else { break; }
+    }
+  }
+  function readString() {
+    var start = i;
+    i += 1;
+    while (i < len) {
+      var ch = raw.charCodeAt(i);
+      if (ch === 92) { i += 2; continue; }
+      if (ch === 34) { i += 1; return JSON.parse(raw.slice(start, i)); }
+      i += 1;
+    }
+    return "";
+  }
+  function walk() {
+    skipWs();
+    if (i >= len) { return; }
+    var ch = raw.charCodeAt(i);
+    if (ch === 123) {
+      i += 1;
+      skipWs();
+      if (i < len && raw.charCodeAt(i) === 125) { i += 1; return; }
+      var seen = Object.create(null);
+      while (i < len) {
+        skipWs();
+        var key = readString();
+        if (seen[key]) {
+          throw new InputError(label + ": duplicate JSON object member");
+        }
+        seen[key] = true;
+        skipWs();
+        if (i < len && raw.charCodeAt(i) === 58) { i += 1; }
+        walk();
+        skipWs();
+        if (i < len && raw.charCodeAt(i) === 44) { i += 1; continue; }
+        if (i < len && raw.charCodeAt(i) === 125) { i += 1; return; }
+        break;
+      }
+    } else if (ch === 91) {
+      i += 1;
+      skipWs();
+      if (i < len && raw.charCodeAt(i) === 93) { i += 1; return; }
+      while (i < len) {
+        walk();
+        skipWs();
+        if (i < len && raw.charCodeAt(i) === 44) { i += 1; continue; }
+        if (i < len && raw.charCodeAt(i) === 93) { i += 1; return; }
+        break;
+      }
+    } else if (ch === 34) {
+      readString();
+    } else {
+      while (i < len) {
+        var c = raw.charCodeAt(i);
+        if (c === 44 || c === 93 || c === 125 || c === 32 || c === 9 || c === 10 || c === 13) { break; }
+        i += 1;
+      }
+    }
+  }
+  walk();
+}
+
 function loadJsonText(text, label, csvColumns) {
   var raw = typeof text === "string" && text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text;
-  try { return JSON.parse(raw); }
+  var parsed;
+  try { parsed = JSON.parse(raw); }
   catch (e) {
     var s = String(text || "");
     if (s.charCodeAt(0) === 0xFEFF) { s = s.slice(1); }
@@ -398,6 +467,8 @@ function loadJsonText(text, label, csvColumns) {
     }
     throw new InputError(label + ": invalid JSON: " + e.message + hint);
   }
+  assertNoDuplicateJsonKeys(raw, label);
+  return parsed;
 }
 
 function hasOwn(obj, key) { return Object.prototype.hasOwnProperty.call(obj, key); }
