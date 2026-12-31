@@ -541,7 +541,7 @@ test("loader.cancel resets dragDepth so drag-active cannot get stuck", () => {
 });
 
 test("toggling raw-csv invalidates stale report when inputs changed without event", () => {
-  const h = loadApp();
+  const h = harness();
   h.els.run.dispatch("click");
   assert.equal(h.els["download-csv"].disabled, false);
   h.els.quarter.value = "2099-Q4";
