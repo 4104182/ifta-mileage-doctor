@@ -626,7 +626,7 @@ function loadCsvTotals(text, valueField, label) {
     var normalized = pyTrim(String(header[c])).toLowerCase();
     if (!normalized) { continue; }
     if (normalized in headerMap) {
-      throw new InputError(label + "s: duplicate CSV column '" + normalized + "'");
+      throw new InputError(label + "s: duplicate CSV column " + pyRepr(normalized));
     }
     headerMap[normalized] = c;
   }
