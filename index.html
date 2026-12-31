@@ -1114,7 +1114,7 @@ function updateCsvPreview(csv) {
     if (!csv) { csvPreviewDetailsEl.open = false; }
   }
 }
-function updateSummaryStrip(summary, checkEnabled) {
+function updateSummaryStrip(summary, checkEnabled, checkPassedOverride) {
   if (!summaryStripEl) { return; }
   if (!summary) {
     summaryStripEl.hidden = true;
@@ -1178,7 +1178,7 @@ function updateSummaryStrip(summary, checkEnabled) {
     if (checkEnabled) {
       var hasMissing = Array.isArray(summary.missing_rates) && summary.missing_rates.length > 0;
       var hasUnacc = Array.isArray(summary.unaccounted_fuel_states) && summary.unaccounted_fuel_states.length > 0;
-      var passed = !hasMissing && !hasUnacc;
+      var passed = typeof checkPassedOverride === "boolean" ? checkPassedOverride : (!hasMissing && !hasUnacc);
       checkBadgeEl.textContent = passed ? "CHECK PASSED" : "CHECK FAILED";
       if (checkBadgeEl.classList) { checkBadgeEl.classList.add(passed ? "pass" : "fail"); }
       checkBadgeEl.hidden = false;
@@ -1424,8 +1424,25 @@ function runReport() {
             check: false,
             json: true
           });
+      var checkPassed;
+      if (opts.check && opts.state && opts.state.trim()) {
+        var fleetJsonText = window.runTool(inputEl.value, {
+          fuelText: opts.fuelText,
+          ratesText: opts.ratesText,
+          quarter: opts.quarter,
+          state: "",
+          check: false,
+          json: true
+        });
+        if (fleetJsonText && !fleetJsonText.startsWith("error: ")) {
+          var fleetSummary = JSON.parse(fleetJsonText);
+          var fleetHasMissing = Array.isArray(fleetSummary.missing_rates) && fleetSummary.missing_rates.length > 0;
+          var fleetHasUnacc = Array.isArray(fleetSummary.unaccounted_fuel_states) && fleetSummary.unaccounted_fuel_states.length > 0;
+          checkPassed = !fleetHasMissing && !fleetHasUnacc;
+        }
+      }
       if (jsonText && !jsonText.startsWith("error: ")) {
-        updateSummaryStrip(JSON.parse(jsonText), Boolean(opts.check));
+        updateSummaryStrip(JSON.parse(jsonText), Boolean(opts.check), checkPassed);
       }
     } catch (_) {
       updateSummaryStrip(null, false);
