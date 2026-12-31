@@ -204,3 +204,44 @@ test("Ctrl+Enter runs report, populates CSV preview, and Copy writes fresh repor
   assert.equal(h.els["csv-preview-details"].hidden, true);
   assert.equal(h.els.copy.disabled, true);
 });
+
+test("index.html includes description, canonical, OpenGraph, and Twitter metadata", () => {
+  assert.match(html, /<meta name="description" content="[^"]+">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/aamirtechs\.github\.io\/ifta-mileage-doctor\/">/);
+  assert.match(html, /<meta property="og:title" content="ifta-mileage-doctor/);
+  assert.match(html, /<meta property="og:description" content="[^"]+">/);
+  assert.match(html, /<meta property="og:url" content="https:\/\/aamirtechs\.github\.io\/ifta-mileage-doctor\/">/);
+  assert.match(html, /<meta name="twitter:card" content="summary">/);
+});
+
+test("stale clipboard resolve after edit or reset does not flash Copied! label", async () => {
+  const h = harness();
+  let resolveWrite;
+  let timers = 0;
+  h.context.setTimeout = () => ++timers;
+  h.context.navigator.clipboard.writeText = () => new Promise((r) => { resolveWrite = r; });
+
+  h.els.run.dispatch("click");
+  h.els.copy.dispatch("click");
+  assert.equal(typeof resolveWrite, "function");
+
+  h.els.quarter.value = "2026-Q4";
+  h.els.quarter.dispatch("input");
+  assert.equal(h.els.copy.textContent, "Copy report");
+  assert.equal(h.els.copy.disabled, true);
+
+  resolveWrite();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(h.els.copy.textContent, "Copy report");
+  assert.equal(timers, 0);
+
+  let rejectWrite;
+  h.context.navigator.clipboard.writeText = () => new Promise((_, rej) => { rejectWrite = rej; });
+  h.els.run.dispatch("click");
+  h.els.copy.dispatch("click");
+  h.els.reset.dispatch("click");
+  rejectWrite(new Error("denied"));
+  await new Promise((r) => setImmediate(r));
+  assert.equal(h.els.copy.textContent, "Copy report");
+  assert.equal(timers, 0);
+});
