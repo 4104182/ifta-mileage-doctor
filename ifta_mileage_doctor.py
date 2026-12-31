@@ -357,8 +357,9 @@ def build_return(miles_by_state, gallons_by_state, rates_by_state, quarter=None)
                         Decimal("0.00"))
     total_net = sum((entry["net_gallons"] for entry in states.values()),
                     Decimal("0.00"))
+    normalized_quarter = quarter.strip() or None if isinstance(quarter, str) else quarter
     return {
-        "quarter": quarter,
+        "quarter": normalized_quarter,
         "total_miles": total_miles,
         "total_gallons": total_gallons,
         "fleet_mpg": mpg,

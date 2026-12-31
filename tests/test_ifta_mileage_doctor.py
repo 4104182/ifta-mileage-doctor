@@ -551,3 +551,16 @@ class NegativeZeroTaxDueNormalizationTests(unittest.TestCase):
         from ifta_mileage_doctor import format_csv, return_to_json
         self.assertEqual(return_to_json(result)["states"]["OK"]["tax_due"], "0.00")
         self.assertIn("OK,100.00,20.00,30.00,'-10.00,0.00,0.00", format_csv(result, safe=True))
+
+
+class BlankQuarterNormalizationTests(unittest.TestCase):
+    def test_build_return_normalizes_blank_quarter_to_none(self):
+        trips = {"TX": Decimal("100")}
+        fuel = {"TX": Decimal("10")}
+        rates = {"TX": Decimal("0.20")}
+        for blank in (None, "", "   "):
+            res = build_return(trips, fuel, rates, quarter=blank)
+            self.assertIsNone(res["quarter"])
+            self.assertEqual(format_text(res).splitlines()[0], "IFTA quarterly return")
+        trimmed = build_return(trips, fuel, rates, quarter="  2026-Q3  ")
+        self.assertEqual(trimmed["quarter"], "2026-Q3")

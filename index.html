@@ -794,7 +794,7 @@ function buildReturn(milesByState, gallonsByState, ratesByState, quarter) {
     totalNet = totalNet.add(e.net_gallons);
   });
   return {
-    quarter: quarter || null,
+    quarter: (typeof quarter === "string" ? quarter.trim() : quarter) || null,
     total_miles: totalMiles,
     total_gallons: totalGallons,
     fleet_mpg: mpg,
