@@ -65,5 +65,16 @@ class TestReadmeCliSync(unittest.TestCase):
         self.assertIn(f"--format {fmt_match.group(1)}", section)
 
 
+    def test_readme_usage_includes_csv_and_csv_safe_examples(self):
+        text = README.read_text(encoding="utf-8")
+        self.assertRegex(
+            text,
+            re.compile(r"^python3 ifta_mileage_doctor\.py .+ --format csv$", re.M),
+        )
+        self.assertRegex(
+            text,
+            re.compile(r"^python3 ifta_mileage_doctor\.py .+ --format csv --csv-safe$", re.M),
+        )
+
 if __name__ == "__main__":
     unittest.main()
