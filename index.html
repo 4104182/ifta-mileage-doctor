@@ -1133,7 +1133,7 @@ function attachFileLoader(fileInput, textArea, dropzoneEl, statusEl, readingMsg,
       };
       reader.onerror = failed;
       reader.onabort = failed;
-      reader.readAsText(f);
+      reader.readAsText(f, "utf-8");
     } catch (_) { failed(); }
   }
   if (!fileInput) { return loader; }
