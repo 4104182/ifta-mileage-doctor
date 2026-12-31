@@ -481,3 +481,11 @@ test("noscript fallback provides offline Python CLI command and dropzones keep s
   assert.doesNotMatch(html, /id="fuel-file-dropzone"[^>]*tabindex=/);
   assert.doesNotMatch(html, /id="rates-file-dropzone"[^>]*tabindex=/);
 });
+
+test("skip link, theme-color, and robots meta tags are present while keeping 2 scripts", () => {
+  assert.match(html, /<meta name="robots" content="index, follow">/);
+  assert.match(html, /<meta name="theme-color" content="#0b1f3a">/);
+  assert.match(html, /<a class="skip-link" href="#main-content">Skip to calculator<\/a>/);
+  assert.match(html, /<main id="main-content">/);
+  assert.equal(scripts.length, 2);
+});
