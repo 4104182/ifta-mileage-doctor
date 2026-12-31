@@ -586,3 +586,29 @@ test("looksLikeCsv routes U+0085-prefixed JSON to JSON parser matching Python CL
   assert.match(jsErr, /^error: trips: invalid JSON:/);
   assert.match(pyErr, /^error: trips: invalid JSON:/);
 });
+
+test("looksLikeCsv and loadJsonText use pyTrim for BOM and Python whitespace parity", () => {
+  const fs = require("node:fs");
+  const vm = require("node:vm");
+  const html = fs.readFileSync("index.html", "utf8");
+  const m = html.match(/<script id="core">([\s\S]*?)<\/script>/);
+  assert.ok(m, "core script block not found");
+  const ctx = { window: {} };
+  vm.runInNewContext(m[1], ctx);
+
+  // Double-BOM JSON routes to JSON parser (rejected as invalid JSON).
+  assert.equal(ctx.looksLikeCsv("\ufeff\ufeff[{\"state\":\"TX\",\"miles\":1}]"), false);
+  // Double-BOM CSV with comma routes to CSV parser (matching Python CLI error).
+  assert.equal(ctx.looksLikeCsv("\ufeff\ufeffstate,miles\nTX,100\n"), true);
+  // Double-BOM header without comma does not strip the second BOM.
+  assert.equal(ctx.looksLikeCsv("\ufeff\ufeffstate\nTX"), false);
+  // Python-only whitespace (\u001f, \u0085) IS stripped by pyTrim in looksLikeCsv.
+  assert.equal(ctx.looksLikeCsv("\u001fstate\nTX"), true);
+  assert.equal(ctx.looksLikeCsv("\u0085state\nTX"), true);
+  assert.equal(ctx.looksLikeCsv("\u001fstate\u0085\nTX"), true);
+  // Python-only whitespace before JSON routes to JSON parser.
+  assert.equal(ctx.looksLikeCsv("\u001f[{\"state\":\"TX\",\"miles\":1}]"), false);
+  assert.equal(ctx.looksLikeCsv("\u0085[{\"state\":\"TX\",\"miles\":1}]"), false);
+  // No bare .trim() calls remain in index.html.
+  assert.equal(/\.trim\(/.test(html), false, "index.html should use pyTrim instead of .trim()");
+});

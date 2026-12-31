@@ -498,7 +498,7 @@ function loadJsonText(text, label, csvColumns) {
   catch (e) {
     var s = String(text || "");
     if (s.charCodeAt(0) === 0xFEFF) { s = s.slice(1); }
-    s = s.trim();
+    s = pyTrim(s);
     var ch = s ? s.charAt(0) : "";
     var hint = "";
     if (s && ch !== "[" && ch !== "{") {
@@ -526,12 +526,13 @@ function extractList(data, key, label) {
 function looksLikeCsv(text) {
   var s = String(text || "");
   if (s.charCodeAt(0) === 0xFEFF) { s = s.slice(1); }
-  s = s.trim();
+  s = pyTrim(s);
   if (!s) { return false; }
-  var ch = s.charAt(0);
-  if (ch === "[" || ch === "{" || /^[\u0085]+\s*[\[{]/.test(s)) { return false; }
+  var probe = s.charCodeAt(0) === 0xFEFF ? s.slice(1) : s;
+  var ch = probe.charAt(0);
+  if (ch === "[" || ch === "{") { return false; }
   if (s.indexOf(",") >= 0) { return true; }
-  var firstLine = s.split(/\r\n|\r|\n/, 1)[0].trim().toLowerCase();
+  var firstLine = pyTrim(s.split(/\r\n|\r|\n/, 1)[0]).toLowerCase();
   return firstLine === "state" || firstLine === "miles" || firstLine === "gallons";
 }
 
