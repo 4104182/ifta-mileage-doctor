@@ -321,3 +321,96 @@ test("Raw numeric CSV toggle defaults to spreadsheet-safe and matches CLI raw CS
   h.els.reset.dispatch("click");
   assert.equal(h.els["raw-csv"].checked, false);
 });
+
+test("Copy report falls back to execCommand when navigator.clipboard is unavailable (offline file://)", () => {
+  const vm = require("node:vm");
+  const els = {};
+  const makeEl = (id) => {
+    const listeners = {};
+    return {
+      id,
+      value: "",
+      checked: false,
+      disabled: false,
+      hidden: false,
+      open: false,
+      textContent: "",
+      style: {},
+      classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+      setAttribute() {},
+      getAttribute() { return ""; },
+      addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
+      dispatch(type, evt = {}) {
+        for (const fn of listeners[type] || []) {
+          fn({ preventDefault() {}, stopPropagation() {}, target: this, ...evt });
+        }
+      },
+      click() { this.dispatch("click"); },
+      select() {},
+    };
+  };
+  for (const id of [
+    "file", "fuel-file", "rates-file", "drop-trips", "drop-fuel", "drop-rates",
+    "input", "fuel", "rates", "quarter", "state", "check", "json",
+    "run", "sample", "reset", "copy", "download", "download-csv", "raw-csv",
+    "output", "status", "error", "file-status", "fuel-status", "rates-status",
+    "trips-notice", "fuel-notice", "rates-notice",
+    "summary-strip", "kpi-mpg", "kpi-quarter", "kpi-miles", "kpi-gallons",
+    "kpi-tax", "kpi-tax-sub", "kpi-check", "kpi-states", "kpi-states-sub",
+    "csv-preview-details", "csv-preview",
+  ]) {
+    els[id] = makeEl(id);
+  }
+  const appended = [];
+  const removed = [];
+  let timers = [];
+  let execResult = true;
+  const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  const ctx = {
+    console,
+    navigator: {},
+    setTimeout(fn) { timers.push(fn); return timers.length; },
+    clearTimeout() {},
+    document: {
+      getElementById(id) { return els[id] || null; },
+      querySelectorAll() { return []; },
+      createElement(tag) {
+        const node = makeEl(tag);
+        node.selected = false;
+        node.select = () => { node.selected = true; };
+        return node;
+      },
+      execCommand(cmd) {
+        assert.equal(cmd, "copy");
+        return execResult;
+      },
+      body: {
+        appendChild(n) { appended.push(n); },
+        removeChild(n) { removed.push(n); },
+      },
+    },
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(scripts[0], ctx);
+  vm.runInContext(scripts[1], ctx);
+
+  els.sample.click();
+  els.run.click();
+  els.copy.click();
+  assert.equal(els.copy.textContent, "Copied!");
+  assert.equal(appended.length, 1);
+  assert.equal(removed.length, 1);
+  assert.equal(appended[0].selected, true);
+  assert.equal(appended[0].value, els.output.textContent + "\n");
+  timers.pop()();
+  assert.equal(els.copy.textContent, "Copy report");
+
+  // When execCommand fails, show explicit "Copy unavailable" and reset
+  execResult = false;
+  els.copy.click();
+  assert.equal(els.copy.textContent, "Copy unavailable");
+  assert.equal(removed.length, 2);
+  timers.pop()();
+  assert.equal(els.copy.textContent, "Copy report");
+});

@@ -1302,6 +1302,35 @@ if (resetEl && resetEl.addEventListener) {
     invalidateReport(clearedMsg);
   });
 }
+function setCopyFeedback(label, gen) {
+  if (gen !== copyGeneration) { return; }
+  if (copyEl) { copyEl.textContent = label; }
+  if (typeof setTimeout === "function") {
+    copyResetTimer = setTimeout(function () {
+      if (gen !== copyGeneration) { return; }
+      resetCopyLabel();
+    }, 1800);
+  }
+}
+function legacyCopyText(text) {
+  if (!document || typeof document.execCommand !== "function" || typeof document.createElement !== "function" || !document.body) {
+    return false;
+  }
+  var ta = document.createElement("textarea");
+  ta.value = text;
+  ta.setAttribute("readonly", "");
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  try {
+    if (typeof ta.select === "function") { ta.select(); }
+    return Boolean(document.execCommand("copy"));
+  } catch (_) {
+    return false;
+  } finally {
+    if (document.body.removeChild) { document.body.removeChild(ta); }
+  }
+}
 if (copyEl && copyEl.addEventListener) {
   copyEl.addEventListener("click", function () {
     if (isAnyFilePending() || reportText === null) { return; }
@@ -1309,32 +1338,19 @@ if (copyEl && copyEl.addEventListener) {
       invalidateReport(needsRun);
       return;
     }
+    var gen = ++copyGeneration;
+    if (copyResetTimer !== null) {
+      if (typeof clearTimeout === "function") { clearTimeout(copyResetTimer); }
+      copyResetTimer = null;
+    }
     var nav = (typeof navigator !== "undefined") ? navigator : null;
     if (nav && nav.clipboard && typeof nav.clipboard.writeText === "function") {
-      var gen = ++copyGeneration;
-      if (copyResetTimer !== null) {
-        if (typeof clearTimeout === "function") { clearTimeout(copyResetTimer); }
-        copyResetTimer = null;
-      }
-      Promise.resolve(nav.clipboard.writeText(reportText)).then(function () {
-        if (gen !== copyGeneration) { return; }
-        if (copyEl) { copyEl.textContent = "Copied!"; }
-        if (typeof setTimeout === "function") {
-          copyResetTimer = setTimeout(function () {
-            if (gen !== copyGeneration) { return; }
-            resetCopyLabel();
-          }, 1800);
-        }
-      }, function () {
-        if (gen !== copyGeneration) { return; }
-        if (copyEl) { copyEl.textContent = "Copy failed"; }
-        if (typeof setTimeout === "function") {
-          copyResetTimer = setTimeout(function () {
-            if (gen !== copyGeneration) { return; }
-            resetCopyLabel();
-          }, 1800);
-        }
-      });
+      Promise.resolve(nav.clipboard.writeText(reportText)).then(
+        function () { setCopyFeedback("Copied!", gen); },
+        function () { setCopyFeedback("Copy failed", gen); }
+      );
+    } else {
+      setCopyFeedback(legacyCopyText(reportText) ? "Copied!" : "Copy unavailable", gen);
     }
   });
 }
