@@ -6,6 +6,8 @@
 <title>ifta-mileage-doctor · AamirTechs Tools</title>
 <meta name="description" content="Free offline browser tool to turn quarterly trip miles, fuel purchases, and tax rates into an IFTA return with Decimal math, --check validation, JSON, and CSV export.">
 <link rel="canonical" href="https://aamirtechs.github.io/ifta-mileage-doctor/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#0b1f3a">
 <meta property="og:type" content="website">
 <meta property="og:title" content="ifta-mileage-doctor · AamirTechs Tools">
 <meta property="og:description" content="Turn trip miles, fuel purchases, and tax rates into an IFTA quarterly return right in your browser. Zero uploads.">
@@ -72,16 +74,19 @@
   pre.output-error { border: 2px solid #8c2d19; }
   .noscript-note { background: #fff9e6; border: 1px solid #d4a72c; color: #1c2733; border-radius: 10px; padding: 12px 14px; margin: 0 0 16px; font-size: 14px; line-height: 1.5; }
   .noscript-note code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+  .skip-link { position: absolute; left: -9999px; top: 0; background: #d4a72c; color: #0b1f3a; padding: 10px 14px; font-weight: 600; z-index: 1000; border-radius: 0 0 8px 0; text-decoration: none; }
+  .skip-link:focus { left: 0; }
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main-content">Skip to calculator</a>
 <header>
   <div class="wrap">
     <h1>ifta-mileage-doctor</h1>
     <p>Turn trip miles, fuel purchases, and tax rates into an IFTA quarterly return.</p>
   </div>
 </header>
-<main>
+<main id="main-content">
   <noscript>
     <div class="noscript-note" role="note">
       JavaScript is disabled, so the in-browser calculator cannot run. Use the offline Python CLI instead:
