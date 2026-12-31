@@ -195,6 +195,9 @@ def load_fuel_csv(text):
 
 
 def load_json_text(text, label):
+    if isinstance(text, str) and text.startswith("\ufeff"):
+        text = text[1:]
+
     def unique_members(pairs):
         result = {}
         for name, value in pairs:

@@ -397,3 +397,33 @@ test("CSV inputs with UTF-8 BOM, CRLF, CR-only, and blank lines match CLI end-to
     assert.equal(safeUi.preview + "\n", safeCli, `safe CSV preview mismatch for ${label}`);
   }
 });
+
+test("BOM-prefixed JSON inputs match Python CLI byte-for-byte (JSON, safe CSV, raw CSV)", () => {
+  const core = loadPureCore();
+  const bom = "\uFEFF";
+  const files = {
+    trips: bom + JSON.stringify([{ state: "TX", miles: 2400 }, { state: "OK", miles: 1200 }]),
+    fuel: bom + JSON.stringify([{ state: "TX", gallons: 280 }, { state: "OK", gallons: 170 }]),
+    rates: bom + JSON.stringify({ OK: "0.19", TX: "0.20" }),
+  };
+  const browserJson = core.runTool(files.trips, {
+    fuelText: files.fuel,
+    ratesText: files.rates,
+    json: true,
+  });
+  const cliJson = runCli(["--json"], files);
+  assert.equal(browserJson, cliJson);
+  assert.deepEqual(Object.keys(JSON.parse(browserJson)).sort(), EXPECTED_JSON_KEYS);
+
+  const rawUi = runBrowserUiCsv({ files, rawCsv: true });
+  const rawCli = runCli(["--format", "csv"], files);
+  assert.equal(rawUi.downloaded, rawCli);
+
+  const safeUi = runBrowserUiCsv({ files, rawCsv: false });
+  const safeCli = runCli(["--format", "csv", "--csv-safe"], files);
+  assert.equal(safeUi.downloaded, safeCli);
+
+  // Double BOM must still be rejected cleanly in both runtimes
+  assert.match(core.runTool(bom + files.trips, { fuelText: files.fuel, ratesText: files.rates }), /^error: trips: invalid JSON:/);
+  assert.throws(() => runCli(["--json"], { ...files, trips: bom + files.trips }));
+});
