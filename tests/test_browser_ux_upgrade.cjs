@@ -517,6 +517,9 @@ test("print stylesheet produces a clean PDF/print report by hiding input chrome"
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   assert.match(html, /@media print\s*\{/);
   assert.match(html, /\.dropzone[\s\S]*display:\s*none\s*!important;/);
+  assert.match(html, /@media print\s*\{[\s\S]*\.checkrow,\s*\.buttons,\s*\.shortcut-hint[\s\S]*display:\s*none\s*!important;/);
+  assert.match(html, /@media print\s*\{[\s\S]*\.kpi-card\s*\{/);
+  assert.doesNotMatch(html, /\.controls\b|\.summary-card\b/);
   assert.match(html, /pre#output\s*\{[^}]*background:\s*#ffffff;/);
   const scriptMatches = html.match(/<script\b/gi) || [];
   assert.equal(scriptMatches.length, 2);
