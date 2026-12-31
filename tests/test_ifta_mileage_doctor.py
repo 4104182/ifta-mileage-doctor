@@ -523,3 +523,9 @@ class TestCli(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CsvBlankLineRowNumberTests(unittest.TestCase):
+    def test_interior_blank_line_preserves_row_number_in_error(self):
+        with self.assertRaisesRegex(InputError, r"trip TX \(row 3\)"):
+            load_trips_csv("state,miles\n\nTX,bad\n")

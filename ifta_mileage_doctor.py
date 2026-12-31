@@ -137,46 +137,46 @@ def load_csv_totals(text, value_field, label):
         offset += 1
         stream = stream[end + step:]
     try:
-        reader = csv.DictReader(io.StringIO(stream, newline=""), strict=True)
-        if not reader.fieldnames:
+        reader = csv.reader(io.StringIO(stream, newline=""), strict=True)
+        header = next(reader, None)
+        if not header:
             raise InputError(f"{label}s: CSV is missing a header row")
         header_map = {}
-        for name in reader.fieldnames:
-            if name is None:
-                continue
+        for idx, name in enumerate(header):
             normalized = name.strip().lower()
             if not normalized:
                 continue
             if normalized in header_map:
                 raise InputError(f"{label}s: duplicate CSV column {normalized!r}")
-            header_map[normalized] = name
+            header_map[normalized] = idx
         for required in ("state", value_field):
             if required not in header_map:
                 raise InputError(f"{label}s: CSV missing required column '{required}'")
-        state_col = header_map["state"]
-        value_col = header_map[value_field]
+        state_idx = header_map["state"]
+        value_idx = header_map[value_field]
+        header_len = len(header)
         totals = {}
         for row_num, row in enumerate(reader, start=offset + 2):
-            if row is None:
+            if not row:
                 continue
-            extra = row.get(None)
-            if extra and any(str(v).strip() for v in extra):
+            extra = row[header_len:]
+            if extra and any(v.strip() for v in extra):
                 raise InputError(
                     f"{label} row {row_num}: unexpected extra CSV column(s); "
                     "quote values containing commas"
                 )
-            if all(v is None or not str(v).strip() for v in row.values()):
+            if all(not v.strip() for v in row):
                 continue
             row_label = f"{label} row {row_num}"
-            raw_state = row.get(state_col)
-            if raw_state is None or not str(raw_state).strip():
+            raw_state = row[state_idx] if state_idx < len(row) else None
+            if raw_state is None or not raw_state.strip():
                 raise InputError(f"{row_label}: missing required field 'state'")
-            state = parse_state(str(raw_state), row_label)
+            state = parse_state(raw_state, row_label)
             row_label = f"{label} {state} (row {row_num})"
-            raw_value = row.get(value_col)
-            if raw_value is None or not str(raw_value).strip():
+            raw_value = row[value_idx] if value_idx < len(row) else None
+            if raw_value is None or not raw_value.strip():
                 raise InputError(f"{row_label}: missing required field '{value_field}'")
-            amount = parse_decimal(str(raw_value), value_field, row_label)
+            amount = parse_decimal(raw_value, value_field, row_label)
             if amount < 0:
                 raise InputError(
                     f"{row_label}: {value_field} must not be negative: {raw_value!r}")
