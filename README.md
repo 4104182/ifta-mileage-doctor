@@ -42,7 +42,7 @@ Three input files (JSON or CSV for trips and fuel; JSON-only for rates). Trips a
 to rates, a list of rate objects, or an object with a `rates` key
 holding either shape.
 Miles, gallons, and rates may be numbers or numeric strings.
-Input files must be UTF-8 (JSON or CSV for trips/fuel; JSON-only for rates), and piped trips must be UTF-8 JSON. Numeric values must be finite;
+Input files must be UTF-8 (JSON or CSV for trips/fuel; JSON-only for rates), and piped trips must be UTF-8 JSON. Numeric values must be finite, non-negative, and not booleans (`true`/`false`); zero tax rates (`0`) are allowed;
 JSON decimal tokens are parsed directly as `Decimal`, without first passing
 through binary floating point. This preserves the decoded tokens; the existing
 Decimal arithmetic and its context are unchanged, so this is not a guarantee of
@@ -82,8 +82,8 @@ Rates (`examples/rates.json`, dollars per gallon):
 {"TX": 0.20, "OK": 0.19, "NM": 0.21, "AZ": 0.26}
 ```
 
-State codes are two letters, case-insensitive, normalized to
-uppercase. IFTA covers US states and Canadian provinces. The sample
+State codes are two ASCII letters (`A-Z`), case-insensitive, normalized to
+uppercase (non-ASCII letters such as `ß` are rejected). IFTA covers US states and Canadian provinces. The sample
 rates are example rates only: always use the current published IFTA
 rate for each jurisdiction for the quarter you file.
 
