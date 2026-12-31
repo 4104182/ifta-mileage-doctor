@@ -368,7 +368,11 @@ function pyRepr(v) {
   if (v === true) { return "True"; }
   if (v === false) { return "False"; }
   if (typeof v === "string") {
-    return "'" + v.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/\t/g, "\\t").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\xa0\xad]/g, function (c) { return "\\x" + c.charCodeAt(0).toString(16).padStart(2, "0"); }).replace(/[\u200B-\u200F\u2028-\u202F\u2060-\u206F\uFEFF]/g, function (c) { return "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"); }) + "'";
+    var quote = v.indexOf("'") >= 0 && v.indexOf('"') < 0 ? '"' : "'";
+    var body = v.replace(/\\/g, "\\\\");
+    if (quote === "'") { body = body.replace(/'/g, "\\'"); }
+    body = body.replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/\t/g, "\\t").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\xa0\xad]/g, function (c) { return "\\x" + c.charCodeAt(0).toString(16).padStart(2, "0"); }).replace(/[\u0600-\u0605\u061c\u06dd\u070f\u0890\u0891\u08e2\u1680\u180e\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff\ufff9-\ufffb]/g, function (c) { return "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"); });
+    return quote + body + quote;
   }
   if (typeof v === "number") { return String(v); }
   if (Array.isArray(v)) { return "[" + v.map(pyRepr).join(", ") + "]"; }

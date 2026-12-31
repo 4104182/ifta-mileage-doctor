@@ -530,3 +530,34 @@ test("pyRepr escapes ASCII/C1 control, separator, and format chars to match Pyth
     assert.equal(jsErr, pyErr, `pyRepr mismatch for U+${ch.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}`);
   }
 });
+
+test("pyRepr matches Python CLI quoting and remaining Zs/Cf escapes", () => {
+  const core = loadPureCore();
+  const baseFuel = '[{"state":"TX","gallons":20}]';
+  const baseRates = '{"TX":"0.20"}';
+
+  for (const val of [
+    "T'X",
+    'T"X',
+    `T'"X`,
+    "T\u0600X",
+    "T\u061cX",
+    "T\u06ddX",
+    "T\u070fX",
+    "T\u0890X",
+    "T\u08e2X",
+    "T\u1680X",
+    "T\u180eX",
+    "T\u2000X",
+    "T\u200aX",
+    "T\u205fX",
+    "T\u3000X",
+    "T\ufff9X",
+    "T\ufffbX",
+  ]) {
+    const trips = JSON.stringify([{ state: val, miles: 100 }]);
+    const jsErr = core.runTool(trips, { fuelText: baseFuel, ratesText: baseRates, json: true });
+    const pyErr = runCliExpectError(["--json"], { trips, fuel: baseFuel, rates: baseRates });
+    assert.equal(jsErr, pyErr, `pyRepr mismatch for ${JSON.stringify(val)}`);
+  }
+});
