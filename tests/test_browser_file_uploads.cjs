@@ -234,3 +234,18 @@ test("clearing selection ignores late callback and Load sample cancels all pendi
   assert.equal(h.els.fuel.value, sampleFuel);
   assert.equal(h.els.rates.value, sampleRates);
 });
+
+test("FileReader explicitly requests utf-8 and handles single-BOM JSON/CSV uploads cleanly", () => {
+  assert.match(html, /reader\.readAsText\(f,\s*"utf-8"\);/);
+  const h = harness();
+  const bom = "\uFEFF";
+  const tripsReader = h.loadFile("file");
+  const fuelReader = h.loadFile("fuel-file");
+  const ratesReader = h.loadFile("rates-file");
+  tripsReader.finish(bom + "state,miles\r\nTX,2400\r\nOK,1200\r\n");
+  fuelReader.finish(bom + "state,gallons\r\nTX,280\r\nOK,170\r\n");
+  ratesReader.finish(bom + '{"TX":"0.20","OK":"0.19"}');
+  h.click("run");
+  assert.match(h.els.output.textContent, /Grand total tax due: 0\.20/);
+  assert.doesNotMatch(h.els.output.textContent, /^error:/m);
+});
