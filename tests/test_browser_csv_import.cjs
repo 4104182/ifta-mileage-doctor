@@ -207,12 +207,11 @@ test("CSV and JSON scalar error cases match Python CLI byte-for-byte", () => {
     assert.equal(browser, cli.stderr, `${name}: browser vs CLI error mismatch`);
   }
 
-  // Both reject unterminated quotes with exit/error: browser fails strictly at parse time,
-  // while Python's non-strict csv.DictReader fails validation on the merged field.
+  // Both reject unterminated quotes strictly at parse time.
   const unterminatedTrips = 'state,miles\n"TX,10\n';
   const cliUnterminated = runCliError(unterminatedTrips, validFuelCsv, validRates);
   assert.equal(cliUnterminated.status, 2);
-  assert.match(cliUnterminated.stderr, /^error: trip row 2: state must be a two-letter code/);
+  assert.match(cliUnterminated.stderr, /^error: trips: invalid CSV: unexpected end of data/);
   assert.equal(
     core.runTool(unterminatedTrips, { fuelText: validFuelCsv, ratesText: validRates }),
     "error: trips: invalid CSV: unterminated quoted field\n"

@@ -136,7 +136,7 @@ def load_csv_totals(text, value_field, label):
         offset += 1
         stream = stream[end + step:]
     try:
-        reader = csv.DictReader(io.StringIO(stream, newline=""))
+        reader = csv.DictReader(io.StringIO(stream, newline=""), strict=True)
         if not reader.fieldnames:
             raise InputError(f"{label}s: CSV is missing a header row")
         header_map = {}
