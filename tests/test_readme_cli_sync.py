@@ -76,5 +76,14 @@ class TestReadmeCliSync(unittest.TestCase):
             re.compile(r"^python3 ifta_mileage_doctor\.py .+ --format csv --csv-safe$", re.M),
         )
 
+
+    def test_readme_documents_ascii_states_and_numeric_guards(self):
+        readme = Path(__file__).resolve().parent.parent.joinpath("README.md").read_text(encoding="utf-8")
+        self.assertIn("two ASCII letters (`A-Z`)", readme)
+        self.assertIn("non-negative", readme)
+        self.assertIn("not booleans (`true`/`false`)", readme)
+        self.assertIn("zero tax rates (`0`) are allowed", readme)
+
+
 if __name__ == "__main__":
     unittest.main()
