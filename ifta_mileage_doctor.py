@@ -121,14 +121,22 @@ def load_csv_totals(text, value_field, label):
     offset = 0
     stream = text
     while True:
-        nl = stream.find("\n")
-        head = stream if nl == -1 else stream[:nl]
-        if head.strip():
+        cr = stream.find("\r")
+        lf = stream.find("\n")
+        if cr == -1 and lf == -1:
+            break
+        if cr != -1 and (lf == -1 or cr < lf):
+            end = cr
+            step = 2 if stream[cr:cr + 2] == "\r\n" else 1
+        else:
+            end = lf
+            step = 1
+        if stream[:end].strip():
             break
         offset += 1
-        stream = "" if nl == -1 else stream[nl + 1:]
+        stream = stream[end + step:]
     try:
-        reader = csv.DictReader(io.StringIO(stream))
+        reader = csv.DictReader(io.StringIO(stream, newline=""))
         if not reader.fieldnames:
             raise InputError(f"{label}s: CSV is missing a header row")
         header_map = {}
