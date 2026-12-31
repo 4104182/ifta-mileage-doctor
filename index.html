@@ -64,6 +64,8 @@
   .check-badge { display: inline-block; margin-top: 4px; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; }
   .check-badge.pass { background: #e3f5ec; color: #116b3d; }
   .check-badge.fail { background: #fdeae6; color: #8c2d19; }
+  .raw-csv-toggle { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 500; color: #33465c; cursor: pointer; }
+  .raw-csv-toggle input[type="checkbox"] { margin: 0; width: auto; }
 </style>
 </head>
 <body>
@@ -126,6 +128,7 @@
       <button id="copy" type="button" class="secondary" disabled>Copy report</button>
       <button id="download" type="button" disabled>Download report</button>
       <button id="download-csv" type="button" class="secondary" disabled>Download CSV</button>
+      <label class="raw-csv-toggle" for="raw-csv"><input type="checkbox" id="raw-csv"> Raw numeric CSV</label>
     </div>
     <p class="shortcut-hint">Tip: press <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (or <kbd>⌘</kbd>+<kbd>Enter</kbd>) inside any field to run.</p>
     <div id="summary-strip" class="summary-strip" role="region" aria-label="Return summary" hidden>
@@ -923,8 +926,13 @@ var resetEl = document.getElementById("reset");
 var copyEl = document.getElementById("copy");
 var downloadEl = document.getElementById("download");
 var downloadCsvEl = document.getElementById("download-csv");
+var rawCsvEl = document.getElementById("raw-csv");
 var reportText = null;
 var reportCsv = null;
+function formatSelectedCsv(csvText) {
+  if (!csvText || !(rawCsvEl && rawCsvEl.checked)) { return csvText; }
+  return csvText.replace(/(^|,)'(-\d+\.\d{2})(?=,|\r?\n|$)/gm, "$1$2");
+}
 var reportIsJson = false;
 var reportInputs = null;
 var fileLoaders = [];
@@ -1221,7 +1229,7 @@ function runReport() {
   downloadEl.disabled = false;
   downloadCsvEl.disabled = (reportCsv === null);
   if (copyEl) { copyEl.disabled = false; }
-  updateCsvPreview(reportCsv);
+  updateCsvPreview(formatSelectedCsv(reportCsv));
   if (summaryStripEl) {
     try {
       var jsonText = opts.json
@@ -1269,6 +1277,7 @@ if (resetEl && resetEl.addEventListener) {
     stateEl.value = "";
     checkEl.checked = false;
     jsonEl.checked = false;
+    if (rawCsvEl) { rawCsvEl.checked = false; }
     invalidateReport(clearedMsg);
   });
 }
@@ -1326,13 +1335,20 @@ downloadEl.addEventListener("click", function () {
   var meta = window.exportMeta(reportIsJson);
   triggerDownload(reportText, meta.filename, meta.mime);
 });
+if (rawCsvEl && rawCsvEl.addEventListener) {
+  rawCsvEl.addEventListener("change", function () {
+    if (reportCsv !== null && !isAnyFilePending() && reportInputs === inputSnapshot()) {
+      updateCsvPreview(formatSelectedCsv(reportCsv));
+    }
+  });
+}
 downloadCsvEl.addEventListener("click", function () {
   if (isAnyFilePending() || reportCsv === null) { return; }
   if (reportInputs !== inputSnapshot()) {
     invalidateReport(needsRun);
     return;
   }
-  triggerDownload(reportCsv, "ifta-mileage-doctor-report.csv", "text/csv;charset=utf-8");
+  triggerDownload(formatSelectedCsv(reportCsv), "ifta-mileage-doctor-report.csv", "text/csv;charset=utf-8");
 });
 loadSample();
 </script>
