@@ -130,3 +130,88 @@ test("ignores multiple trailing empty CSV header columns", () => {
   assert.equal(out.total_miles, "100.00");
   assert.equal(out.total_gallons, "10.00");
 });
+
+function runCliError(tripsText, fuelText, ratesText, { tripsExt = ".csv", fuelExt = ".csv", ratesExt = ".json" } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "ifta-err-parity-"));
+  try {
+    const tripsPath = join(dir, `trips${tripsExt}`);
+    const fuelPath = join(dir, `fuel${fuelExt}`);
+    const ratesPath = join(dir, `rates${ratesExt}`);
+    writeFileSync(tripsPath, tripsText, "utf8");
+    writeFileSync(fuelPath, fuelText, "utf8");
+    writeFileSync(ratesPath, ratesText, "utf8");
+    try {
+      execFileSync(
+        process.env.PYTHON || "python3",
+        [join(repoRoot, "ifta_mileage_doctor.py"), tripsPath, "--fuel", fuelPath, "--rates", ratesPath],
+        { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }
+      );
+      assert.fail("Expected Python CLI to exit with code 2");
+    } catch (err) {
+      return { status: err.status, stderr: err.stderr };
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("malformed non-CSV JSON without leading [ or { reports clear format error", () => {
+  const core = loadCore();
+  const validTrips = '[{"state":"TX","miles":100}]';
+  const validFuel = '[{"state":"TX","gallons":10}]';
+  const validRates = '{"TX": 0.20}';
+
+  assert.match(
+    core.runTool("not json at all", { fuelText: validFuel, ratesText: validRates }),
+    /^error: trips: invalid JSON: .+ \(expected JSON starting with '\[' or '\{', or CSV with 'state,miles' header\)\n$/
+  );
+  assert.match(
+    core.runTool(validTrips, { fuelText: "not json at all", ratesText: validRates }),
+    /^error: fuel: invalid JSON: .+ \(expected JSON starting with '\[' or '\{', or CSV with 'state,gallons' header\)\n$/
+  );
+  assert.match(
+    core.runTool(validTrips, { fuelText: validFuel, ratesText: "not json at all" }),
+    /^error: rates: invalid JSON: .+ \(expected JSON starting with '\[' or '\{'\)\n$/
+  );
+});
+
+test("CSV and JSON scalar error cases match Python CLI byte-for-byte", () => {
+  const core = loadCore();
+  const validFuelCsv = "state,gallons\nTX,10\n";
+  const validTripsCsv = "state,miles\nTX,100\n";
+  const validRates = '{"TX": 0.20}';
+
+  const csvCases = [
+    ["extra unquoted column", "state,miles\nTX,1,000\n", validFuelCsv, ".csv", ".csv"],
+    ["negative miles after leading blanks", "\n\nstate,miles\nTX,-5\n", validFuelCsv, ".csv", ".csv"],
+    ["duplicate header", "state,miles,MILES\nTX,10,20\n", validFuelCsv, ".csv", ".csv"],
+    ["missing required column", "state,distance\nTX,10\n", validFuelCsv, ".csv", ".csv"],
+    ["missing state in row", "state,miles\n,10\n", validFuelCsv, ".csv", ".csv"],
+    ["invalid state code", "state,miles\nTEX,10\n", validFuelCsv, ".csv", ".csv"],
+    ["missing miles in row", "state,miles\nTX,\n", validFuelCsv, ".csv", ".csv"],
+    ["negative fuel gallons", validTripsCsv, "state,gallons\nTX,-2\n", ".csv", ".csv"],
+    ["single-column state header missing miles", "state\nTX\n", validFuelCsv, ".csv", ".csv"],
+    ["JSON scalar number top-level", "123", validFuelCsv, ".json", ".csv"],
+    ["JSON scalar null top-level", "null", validFuelCsv, ".json", ".csv"],
+    ["JSON scalar bool top-level", "true", validFuelCsv, ".json", ".csv"],
+    ["JSON scalar string top-level", '"hello"', validFuelCsv, ".json", ".csv"],
+  ];
+
+  for (const [name, trips, fuel, tripsExt, fuelExt] of csvCases) {
+    const cli = runCliError(trips, fuel, validRates, { tripsExt, fuelExt });
+    assert.equal(cli.status, 2, `${name}: expected CLI exit 2`);
+    const browser = core.runTool(trips, { fuelText: fuel, ratesText: validRates });
+    assert.equal(browser, cli.stderr, `${name}: browser vs CLI error mismatch`);
+  }
+
+  // Both reject unterminated quotes with exit/error: browser fails strictly at parse time,
+  // while Python's non-strict csv.DictReader fails validation on the merged field.
+  const unterminatedTrips = 'state,miles\n"TX,10\n';
+  const cliUnterminated = runCliError(unterminatedTrips, validFuelCsv, validRates);
+  assert.equal(cliUnterminated.status, 2);
+  assert.match(cliUnterminated.stderr, /^error: trip row 2: state must be a two-letter code/);
+  assert.equal(
+    core.runTool(unterminatedTrips, { fuelText: validFuelCsv, ratesText: validRates }),
+    "error: trips: invalid CSV: unterminated quoted field\n"
+  );
+});

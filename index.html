@@ -266,9 +266,21 @@ function parseState(value, label) {
   return code;
 }
 
-function loadJsonText(text, label) {
+function loadJsonText(text, label, csvColumns) {
   try { return JSON.parse(text); }
-  catch (e) { throw new InputError(label + ": invalid JSON: " + e.message); }
+  catch (e) {
+    var s = String(text || "");
+    if (s.charCodeAt(0) === 0xFEFF) { s = s.slice(1); }
+    s = s.trim();
+    var ch = s ? s.charAt(0) : "";
+    var hint = "";
+    if (s && ch !== "[" && ch !== "{") {
+      hint = csvColumns
+        ? " (expected JSON starting with '[' or '{', or CSV with '" + csvColumns + "' header)"
+        : " (expected JSON starting with '[' or '{')";
+    }
+    throw new InputError(label + ": invalid JSON: " + e.message + hint);
+  }
 }
 
 function extractList(data, key, label) {
@@ -286,7 +298,10 @@ function looksLikeCsv(text) {
   s = s.trim();
   if (!s) { return false; }
   var ch = s.charAt(0);
-  return ch !== "[" && ch !== "{";
+  if (ch === "[" || ch === "{") { return false; }
+  if (s.indexOf(",") >= 0) { return true; }
+  var firstLine = s.split(/\r?\n/, 1)[0].trim().toLowerCase();
+  return firstLine === "state" || firstLine === "miles" || firstLine === "gallons";
 }
 
 function parseCsvRows(text, label) {
@@ -425,7 +440,7 @@ function loadCsvTotals(text, valueField, label) {
 
 function loadTrips(text) {
   if (looksLikeCsv(text)) { return loadCsvTotals(text, "miles", "trip"); }
-  var data = loadJsonText(text, "trips");
+  var data = loadJsonText(text, "trips", "state,miles");
   var rawList = extractList(data, "trips", "trips");
   var totals = {};
   rawList.forEach(function (raw, index) {
@@ -448,7 +463,7 @@ function loadTrips(text) {
 
 function loadFuel(text) {
   if (looksLikeCsv(text)) { return loadCsvTotals(text, "gallons", "fuel purchase"); }
-  var data = loadJsonText(text, "fuel");
+  var data = loadJsonText(text, "fuel", "state,gallons");
   var rawList = extractList(data, "fuel", "fuel");
   var totals = {};
   rawList.forEach(function (raw, index) {
