@@ -548,5 +548,6 @@ class NegativeZeroTaxDueNormalizationTests(unittest.TestCase):
         rates = {"TX": Decimal("0.20"), "OK": Decimal("0.00")}
         result = build_return(trips, fuel, rates)
         self.assertEqual(f"{result['states']['OK']['tax_due']:.2f}", "0.00")
-        self.assertEqual(doctor.return_to_json(result)["states"]["OK"]["tax_due"], "0.00")
-        self.assertIn("OK,100.00,20.00,30.00,'-10.00,0.00,0.00", doctor.format_csv(result, safe=True))
+        from ifta_mileage_doctor import format_csv, return_to_json
+        self.assertEqual(return_to_json(result)["states"]["OK"]["tax_due"], "0.00")
+        self.assertIn("OK,100.00,20.00,30.00,'-10.00,0.00,0.00", format_csv(result, safe=True))
