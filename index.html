@@ -1285,8 +1285,11 @@ function attachFileLoader(fileInput, textArea, dropzoneEl, statusEl, readingMsg,
         try {
           if (ArrayBuffer.isView(reader.result) || Object.prototype.toString.call(reader.result) === "[object ArrayBuffer]") {
             decoded = new TextDecoder("utf-8", { ignoreBOM: true, fatal: true }).decode(reader.result);
+          } else if (typeof reader.result === "string") {
+            decoded = reader.result;
           } else {
-            decoded = String(reader.result);
+            failed();
+            return;
           }
         } catch (_) {
           failed();
