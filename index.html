@@ -722,7 +722,7 @@ function loadRates(text) {
       if (rate.cmp(Dec.ZERO) < 0) {
         throw new InputError("rate " + state + ": rate must not be negative: " + pyRepr(data[stateRaw]));
       }
-      rates[state] = rate;
+      rates[state] = rate.isZero() ? new Dec(false, 0n, rate.exp) : rate;
     });
     return rates;
   }
@@ -743,7 +743,7 @@ function loadRates(text) {
       if (rate.cmp(Dec.ZERO) < 0) {
         throw new InputError(label + ": rate must not be negative: " + pyRepr(raw.rate));
       }
-      rates[state] = rate;
+      rates[state] = rate.isZero() ? new Dec(false, 0n, rate.exp) : rate;
     });
     return rates;
   }
