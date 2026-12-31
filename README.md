@@ -137,6 +137,13 @@ Emit JSON instead of text:
 python3 ifta_mileage_doctor.py examples/trips.json --fuel examples/fuel.json --rates examples/rates.json --quarter 2026-Q3 --json
 ```
 
+Emit CSV (raw numeric values, or add `--csv-safe` for spreadsheet formula-injection protection):
+
+```bash
+python3 ifta_mileage_doctor.py examples/trips.json --fuel examples/fuel.json --rates examples/rates.json --format csv
+python3 ifta_mileage_doctor.py examples/trips.json --fuel examples/fuel.json --rates examples/rates.json --format csv --csv-safe
+```
+
 Show one state only (fleet MPG stays fleet-wide, since taxable
 gallons are computed from it). If the selected code has no entries, the
 filtered mileage and fuel totals are zero and there are no state rows;
