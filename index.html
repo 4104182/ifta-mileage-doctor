@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ifta-mileage-doctor · AamirTechs Tools</title>
+<meta name="description" content="Free offline browser tool to turn quarterly trip miles, fuel purchases, and tax rates into an IFTA return with Decimal math, --check validation, JSON, and CSV export.">
+<link rel="canonical" href="https://aamirtechs.github.io/ifta-mileage-doctor/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ifta-mileage-doctor · AamirTechs Tools">
+<meta property="og:description" content="Turn trip miles, fuel purchases, and tax rates into an IFTA quarterly return right in your browser. Zero uploads.">
+<meta property="og:url" content="https://aamirtechs.github.io/ifta-mileage-doctor/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="ifta-mileage-doctor · AamirTechs Tools">
+<meta name="twitter:description" content="Turn trip miles, fuel purchases, and tax rates into an IFTA quarterly return right in your browser. Zero uploads.">
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #f6f8fb; color: #1c2733; }
@@ -879,12 +888,14 @@ var reportIsJson = false;
 var reportInputs = null;
 var fileLoaders = [];
 var copyResetTimer = null;
+var copyGeneration = 0;
 var needsRun = "Inputs changed. Run to create a new report.";
 var clearedMsg = "Cleared all inputs. Paste data, drop files, or load the sample.";
 function setStatus(el, text) {
   if (el) { el.textContent = text; }
 }
 function resetCopyLabel() {
+  copyGeneration += 1;
   if (copyResetTimer !== null) {
     if (typeof clearTimeout === "function") { clearTimeout(copyResetTimer); }
     copyResetTimer = null;
@@ -1132,15 +1143,28 @@ if (copyEl && copyEl.addEventListener) {
     }
     var nav = (typeof navigator !== "undefined") ? navigator : null;
     if (nav && nav.clipboard && typeof nav.clipboard.writeText === "function") {
+      var gen = ++copyGeneration;
+      if (copyResetTimer !== null) {
+        if (typeof clearTimeout === "function") { clearTimeout(copyResetTimer); }
+        copyResetTimer = null;
+      }
       Promise.resolve(nav.clipboard.writeText(reportText)).then(function () {
+        if (gen !== copyGeneration) { return; }
         if (copyEl) { copyEl.textContent = "Copied!"; }
         if (typeof setTimeout === "function") {
-          copyResetTimer = setTimeout(resetCopyLabel, 1800);
+          copyResetTimer = setTimeout(function () {
+            if (gen !== copyGeneration) { return; }
+            resetCopyLabel();
+          }, 1800);
         }
       }, function () {
+        if (gen !== copyGeneration) { return; }
         if (copyEl) { copyEl.textContent = "Copy failed"; }
         if (typeof setTimeout === "function") {
-          copyResetTimer = setTimeout(resetCopyLabel, 1800);
+          copyResetTimer = setTimeout(function () {
+            if (gen !== copyGeneration) { return; }
+            resetCopyLabel();
+          }, 1800);
         }
       });
     }
