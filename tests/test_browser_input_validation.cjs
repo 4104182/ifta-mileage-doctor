@@ -83,3 +83,19 @@ test("state and fleet_total_miles lookups use hasOwn", () => {
   assert.doesNotMatch(html, /"fleet_total_miles" in result/);
   assert.doesNotMatch(html, /\bcode in result\.states\b/);
 });
+
+test("rejects duplicate JSON object members matching Python CLI", () => {
+  const dupTrip = run({ tripsText: '[{"state":"TX","miles":100,"miles":200}]' });
+  assert.match(dupTrip, /^error: trips: duplicate JSON object member\n$/);
+
+  const dupRate = run({ ratesText: '{"TX":0.20,"TX":0.30}' });
+  assert.match(dupRate, /^error: rates: duplicate JSON object member\n$/);
+
+  const dupEscapedRate = run({ ratesText: '{"TX":0.20,"\\u0054X":0.30}' });
+  assert.match(dupEscapedRate, /^error: rates: duplicate JSON object member\n$/);
+
+  const siblingKeysOk = run({
+    tripsText: '[{"state":"TX","miles":400},{"state":"OK","miles":400}]',
+  });
+  assert.doesNotMatch(siblingKeysOk, /^error:/);
+});
