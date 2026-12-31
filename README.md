@@ -93,8 +93,8 @@ rate for each jurisdiction for the quarter you file.
   gallons. The displayed MPG is rounded to two decimals.
 * Net gallons per state are taxable gallons minus tax-paid gallons
   (fuel bought in that state). A negative net means a credit.
-* Tax due per state is net gallons times that state's rate, rounded
-  to cents. A negative tax due is a credit, and the grand total is
+* Tax due per state is net gallons times that state's rate,
+  rounded to cents. A negative tax due is a credit, and the grand total is
   the sum of per-state tax due.
 * A state with miles but no rate gets no tax due (shown as `n/a`),
   and the grand total is `n/a` until the rate is supplied. A state
@@ -337,7 +337,8 @@ error: trip TX (entry 0): miles must not be negative: -50
 | `--rates` | Rates JSON file path (required) |
 | `--quarter` | Quarter label for the return, for example 2026-Q3 |
 | `--json` | Emit JSON instead of text |
-| `--format csv` | Emit formula-safe CSV summary rows |
+| `--format csv` | Emit raw numeric CSV summary rows (negative values emitted as `-2.00`) |
+| `--csv-safe` | With `--format csv`, prefix formula triggers (including negative numbers like `'-2.00`) with `'` to match browser CSV exports byte-for-byte |
 | `--check` | Exit 1 on a missing rate for a state with miles, or on fuel purchased in a state with no miles; else exit 0 |
 | `--state` | Only show this state (two-letter code) |
 

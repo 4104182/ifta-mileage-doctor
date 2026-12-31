@@ -116,3 +116,37 @@ test("credit return, missing rates, and unaccounted fuel match Python CLI contra
   assert.deepEqual(parsed.unaccounted_fuel_states, ["NV"]);
   assert.equal(parsed.grand_total_tax, null);
 });
+
+test("CSV export with --csv-safe matches browser runToolCsv byte-for-byte", () => {
+  const core = loadPureCore();
+  const files = {
+    trips: JSON.stringify([
+      { state: "TX", miles: 2400 },
+      { state: "OK", miles: 1200 },
+      { state: "NM", miles: 600 },
+      { state: "AZ", miles: 600 },
+    ]),
+    fuel: JSON.stringify([
+      { state: "TX", gallons: 280 },
+      { state: "OK", gallons: 170 },
+      { state: "NM", gallons: 60 },
+      { state: "AZ", gallons: 90 },
+    ]),
+    rates: JSON.stringify({ NM: "0.21", OK: "0.19", TX: "0.20" }),
+  };
+  for (const [label, opts, cliArgs] of [
+    ["unfiltered csv-safe", {}, ["--format", "csv", "--csv-safe"]],
+    ["credit state csv-safe", { state: "OK" }, ["--format", "csv", "--csv-safe", "--state", "OK"]],
+    ["missing rate csv-safe", { state: "AZ" }, ["--format", "csv", "--csv-safe", "--state", "AZ"]],
+  ]) {
+    const browserCsv = core.runToolCsv(files.trips, {
+      fuelText: files.fuel,
+      ratesText: files.rates,
+      ...opts,
+    });
+    const cliCsv = runCli(cliArgs, files);
+    assert.equal(browserCsv, cliCsv, `CSV mismatch for ${label}`);
+  }
+  const rawCliCsv = runCli(["--format", "csv", "--state", "OK"], files);
+  assert.ok(rawCliCsv.includes(",-20.00,"), "default CLI CSV keeps raw negative values");
+});

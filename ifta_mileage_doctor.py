@@ -47,6 +47,7 @@ Usage:
     python3 ifta_mileage_doctor.py examples/trips.json --fuel examples/fuel.json --rates examples/rates.json --quarter 2026-Q3
     python3 ifta_mileage_doctor.py examples/trips.json --fuel examples/fuel.json --rates examples/rates.json --json
     python3 ifta_mileage_doctor.py examples/trips.json --fuel examples/fuel.json --rates examples/rates.json --format csv
+    python3 ifta_mileage_doctor.py examples/trips.json --fuel examples/fuel.json --rates examples/rates.json --format csv --csv-safe
     python3 ifta_mileage_doctor.py examples/trips.json --fuel examples/fuel.json --rates examples/rates.json --check
     python3 ifta_mileage_doctor.py examples/trips.json --fuel examples/fuel.json --rates examples/rates.json --state TX
     cat examples/trips.json | python3 ifta_mileage_doctor.py - --fuel examples/fuel.json --rates examples/rates.json
@@ -376,10 +377,21 @@ def gallons_str(amount):
     return f"{amount:.2f}"
 
 
-def format_csv(result):
+_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def csv_safe_cell(value):
+    """Prefix spreadsheet formula triggers with a single quote (mirrors index.html csvSafeCell)."""
+    text = "" if value is None else str(value)
+    if text.startswith(_CSV_FORMULA_PREFIXES):
+        return "'" + text
+    return text
+
+
+def format_csv(result, safe=False):
     buf = io.StringIO()
     writer = csv.writer(buf, lineterminator="\n")
-    writer.writerow([
+    headers = [
         "state",
         "miles",
         "taxable_gallons",
@@ -387,10 +399,11 @@ def format_csv(result):
         "net_gallons",
         "rate",
         "tax_due",
-    ])
+    ]
+    writer.writerow([csv_safe_cell(h) for h in headers] if safe else headers)
     for state in sorted(result["states"]):
         entry = result["states"][state]
-        writer.writerow([
+        row = [
             state,
             gallons_str(entry["miles"]),
             gallons_str(entry["taxable_gallons"]),
@@ -398,7 +411,8 @@ def format_csv(result):
             gallons_str(entry["net_gallons"]),
             money_str(entry["rate"]) if entry["rate"] is not None else "",
             money_str(entry["tax_due"]) if entry["tax_due"] is not None else "",
-        ])
+        ]
+        writer.writerow([csv_safe_cell(cell) for cell in row] if safe else row)
     return buf.getvalue()
 
 
@@ -562,6 +576,9 @@ def parse_args(argv):
     parser.add_argument("--json", action="store_true", help="Emit JSON instead of text")
     parser.add_argument("--format", choices=["text", "json", "csv"], default=None,
                         help="Output format: text (default), json, or csv")
+    parser.add_argument("--csv-safe", action="store_true",
+                        help="With --format csv, prefix formula triggers (including negative "
+                             "numbers) with a single quote to match browser CSV exports")
     parser.add_argument("--check", action="store_true",
                         help="Exit 1 on a missing rate for a state with miles, "
                              "or on fuel purchased in a state with no miles")
@@ -571,6 +588,8 @@ def parse_args(argv):
     if args.json and args.format is not None and args.format != "json":
         parser.error("--json conflicts with --format " + args.format)
     args.format = "json" if args.json else (args.format or "text")
+    if args.csv_safe and args.format != "csv":
+        parser.error("--csv-safe requires --format csv")
     if args.state is not None:
         try:
             args.state = parse_state(args.state, "--state")
@@ -634,7 +653,7 @@ def main(argv=None):
     if args.format == "json":
         print(json.dumps(return_to_json(display), indent=2))
     elif args.format == "csv":
-        print(format_csv(display), end="")
+        print(format_csv(display, safe=args.csv_safe), end="")
     else:
         print(format_text(display), end="")
     if args.check:
