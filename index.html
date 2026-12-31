@@ -240,7 +240,7 @@ Dec.parse = function (text) {
   return new Dec(neg, BigInt(digits), exp);
 };
 Dec.isValidText = function (text) {
-  return /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(String(text).trim().replace(/_/g, ""));
+  return /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(String(text).replace(/_/g, ""));
 };
 Dec.prototype.clone = function () { return new Dec(this.neg, this.coef, this.exp); };
 Dec.prototype.isZero = function () { return this.coef === 0n; };
@@ -387,7 +387,7 @@ function parseDecimal(value, field, label) {
     return Dec.parse(String(value));
   }
   if (typeof value === "string") {
-    var text = value.trim();
+    var text = value.replace(/^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$/g, "");
     if (!text) { throw new InputError(label + ": " + field + " must not be empty"); }
     if (!Dec.isValidText(text)) {
       throw new InputError(label + ": " + field + " is not a valid number: " + pyRepr(value));
