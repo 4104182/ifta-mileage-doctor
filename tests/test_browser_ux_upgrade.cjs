@@ -473,3 +473,11 @@ test("SEO lang/title/meta and file dropzone aria-label landmarks are present", (
   assert.match(html, /id="fuel-file-dropzone"[^>]*role="region"[^>]*aria-label="Fuel file dropzone"/);
   assert.match(html, /id="rates-file-dropzone"[^>]*role="region"[^>]*aria-label="Rates file dropzone"/);
 });
+
+test("noscript fallback provides offline Python CLI command and dropzones keep single focus stop", () => {
+  assert.match(html, /<noscript>[\s\S]*?python3 ifta_mileage_doctor\.py examples\/trips\.json --fuel examples\/fuel\.json --rates examples\/rates\.json[\s\S]*?<\/noscript>/);
+  assert.match(html, /\.dropzone:focus-within\s*\{/);
+  assert.doesNotMatch(html, /id="file-dropzone"[^>]*tabindex=/);
+  assert.doesNotMatch(html, /id="fuel-file-dropzone"[^>]*tabindex=/);
+  assert.doesNotMatch(html, /id="rates-file-dropzone"[^>]*tabindex=/);
+});
