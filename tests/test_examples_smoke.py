@@ -88,5 +88,35 @@ class TestExamplesAndMetadata(unittest.TestCase):
         self.assertEqual(csv_run.stdout, json_run.stdout)
 
 
+
+    def test_csv_examples_match_json_across_formats_check_and_state(self):
+        flag_sets = [
+            ["--json"],
+            ["--format", "csv"],
+            ["--format", "csv", "--csv-safe"],
+            ["--check"],
+            ["--state", "tx"],
+        ]
+        for flags in flag_sets:
+            with self.subTest(flags=flags):
+                json_run = self._run(
+                    str(EXAMPLES / "trips.json"),
+                    "--fuel", str(EXAMPLES / "fuel.json"),
+                    "--rates", str(EXAMPLES / "rates.json"),
+                    "--quarter", "2026-Q3",
+                    *flags,
+                )
+                csv_run = self._run(
+                    str(EXAMPLES / "trips.csv"),
+                    "--fuel", str(EXAMPLES / "fuel.csv"),
+                    "--rates", str(EXAMPLES / "rates.json"),
+                    "--quarter", "2026-Q3",
+                    *flags,
+                )
+                self.assertEqual(json_run.returncode, 0, json_run.stderr)
+                self.assertEqual(csv_run.returncode, 0, csv_run.stderr)
+                self.assertEqual(csv_run.stdout, json_run.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()
