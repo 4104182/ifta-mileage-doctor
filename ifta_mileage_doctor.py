@@ -132,6 +132,8 @@ def load_csv_totals(text, value_field, label):
             if name is None:
                 continue
             normalized = name.strip().lower()
+            if not normalized:
+                continue
             if normalized in header_map:
                 raise InputError(f"{label}s: duplicate CSV column {normalized!r}")
             header_map[normalized] = name

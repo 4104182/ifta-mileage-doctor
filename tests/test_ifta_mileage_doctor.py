@@ -292,6 +292,14 @@ class TestCsvSupport(unittest.TestCase):
             "TX": Decimal("100"),
         })
 
+    def test_load_csv_ignores_multiple_trailing_empty_header_columns(self):
+        self.assertEqual(load_trips_csv("state,miles,,\nTX,100,,\n"), {
+            "TX": Decimal("100"),
+        })
+        self.assertEqual(load_fuel_csv("state,gallons,, \nTX,10,, \n"), {
+            "TX": Decimal("10"),
+        })
+
     def test_load_csv_allows_extra_named_columns(self):
         text = "date,driver,state,miles\n2026-07-01,Alice,TX,250\n"
         self.assertEqual(load_trips_csv(text), {"TX": Decimal("250")})
