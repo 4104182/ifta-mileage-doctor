@@ -335,13 +335,13 @@ error: trip TX (entry 0): miles must not be negative: -50
 
 | Flag | Meaning |
 | --- | --- |
-| `input` | Trips JSON file path, or `-` / omitted for stdin |
-| `--fuel` | Fuel purchases JSON file path (required) |
+| `input` | Trips JSON or CSV file path, or `-` / omitted for stdin (JSON) |
+| `--fuel` | Fuel purchases JSON or CSV file path (required) |
 | `--rates` | Rates JSON file path (required) |
 | `--quarter` | Quarter label for the return, for example 2026-Q3 |
-| `--json` | Emit JSON instead of text |
-| `--format csv` | Emit raw numeric CSV summary rows (negative values emitted as `-2.00`) |
-| `--csv-safe` | With `--format csv`, prefix formula triggers (including negative numbers like `'-2.00`) with `'` to match browser CSV exports byte-for-byte |
+| `--json` | Emit JSON instead of text (conflicts with `--format text` or `--format csv`) |
+| `--format {text,json,csv}` | Output format: `text` (default), `json`, or raw numeric `csv` (negative values emitted as `-2.00`) |
+| `--csv-safe` | With `--format csv` (required), prefix formula triggers (including negative numbers like `'-2.00`) with `'` to match browser CSV exports byte-for-byte |
 | `--check` | Exit 1 on a missing rate for a state with miles, or on fuel purchased in a state with no miles; else exit 0 |
 | `--state` | Only show this state (two-letter code) |
 

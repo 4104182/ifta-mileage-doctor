@@ -67,6 +67,9 @@
   .raw-csv-toggle { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 500; color: #33465c; cursor: pointer; }
   .raw-csv-toggle input[type="checkbox"] { margin: 0; width: auto; }
   .raw-csv-hint { display: block; flex-basis: 100%; margin: 2px 0 0; font-size: 12px; color: #5a6a7d; line-height: 1.4; }
+  .copy-status { font-size: 12px; color: #116b3d; font-weight: 600; align-self: center; }
+  .copy-status:empty { display: none; }
+  pre.output-error { border: 2px solid #8c2d19; }
 </style>
 </head>
 <body>
@@ -127,6 +130,7 @@
       <button id="sample" type="button" class="secondary">Load sample</button>
       <button id="reset" type="button" class="secondary">Clear all</button>
       <button id="copy" type="button" class="secondary" disabled>Copy report</button>
+      <span id="copy-status" class="copy-status" role="status" aria-live="polite"></span>
       <button id="download" type="button" disabled>Download report</button>
       <button id="download-csv" type="button" class="secondary" disabled>Download CSV</button>
       <label class="raw-csv-toggle" for="raw-csv" aria-describedby="raw-csv-hint" title="Unchecked prefixes negative values with an apostrophe for spreadsheet formula-injection protection. Checked exports raw negative numbers matching CLI --format csv."><input type="checkbox" id="raw-csv"> Raw numeric CSV</label>
@@ -155,7 +159,7 @@
         <span class="check-badge" id="check-badge" hidden></span>
       </div>
     </div>
-    <pre id="output" aria-live="polite">Your IFTA return will appear here.</pre>
+    <pre id="output" aria-live="polite" role="status">Your IFTA return will appear here.</pre>
     <details id="csv-preview-details" class="preview-box" hidden>
       <summary>CSV summary export preview</summary>
       <pre id="csv-preview" aria-live="polite"></pre>
@@ -927,6 +931,7 @@ var checkBadgeEl = document.getElementById("check-badge");
 var runEl = document.getElementById("run");
 var resetEl = document.getElementById("reset");
 var copyEl = document.getElementById("copy");
+var copyStatusEl = document.getElementById("copy-status");
 var downloadEl = document.getElementById("download");
 var downloadCsvEl = document.getElementById("download-csv");
 var rawCsvEl = document.getElementById("raw-csv");
@@ -953,6 +958,17 @@ var clearedMsg = "Cleared all inputs. Paste data, drop files, or load the sample
 function setStatus(el, text) {
   if (el) { el.textContent = text; }
 }
+function setOutputErrorState(isError) {
+  if (!outputEl) { return; }
+  if (outputEl.classList) {
+    if (isError) { outputEl.classList.add("output-error"); }
+    else { outputEl.classList.remove("output-error"); }
+  }
+  if (typeof outputEl.setAttribute === "function") {
+    outputEl.setAttribute("role", isError ? "alert" : "status");
+    outputEl.setAttribute("aria-live", isError ? "assertive" : "polite");
+  }
+}
 function resetCopyLabel() {
   copyGeneration += 1;
   if (copyResetTimer !== null) {
@@ -960,6 +976,7 @@ function resetCopyLabel() {
     copyResetTimer = null;
   }
   if (copyEl) { copyEl.textContent = "Copy report"; }
+  setStatus(copyStatusEl, "");
 }
 function updateCsvPreview(csv) {
   if (csvPreviewEl) { csvPreviewEl.textContent = csv ? csv.replace(/\n$/, "") : ""; }
@@ -1051,6 +1068,7 @@ function invalidateReport(message) {
   resetCopyLabel();
   updateCsvPreview(null);
   updateSummaryStrip(null, false);
+  setOutputErrorState(false);
   outputEl.textContent = message;
 }
 function isAnyFilePending() {
@@ -1239,10 +1257,13 @@ function runReport() {
     csvReport = window.runToolCsv(inputEl.value, opts);
   } catch (_) {
     invalidateReport("Could not create a report from these inputs.");
+    setOutputErrorState(true);
     return;
   }
+  var isError = !report || report.startsWith("error: ");
+  setOutputErrorState(isError);
   outputEl.textContent = report.replace(/\n$/, "");
-  if (!report || report.startsWith("error: ")) { return; }
+  if (isError) { return; }
   reportText = report;
   reportCsv = (csvReport && !csvReport.startsWith("error: ")) ? csvReport : null;
   reportIsJson = Boolean(opts.json);
@@ -1305,6 +1326,13 @@ if (resetEl && resetEl.addEventListener) {
 function setCopyFeedback(label, gen) {
   if (gen !== copyGeneration) { return; }
   if (copyEl) { copyEl.textContent = label; }
+  if (label === "Copied!") {
+    setStatus(copyStatusEl, "Report copied to clipboard.");
+  } else if (label === "Copy failed" || label === "Copy unavailable") {
+    setStatus(copyStatusEl, "Could not copy report to clipboard.");
+  } else {
+    setStatus(copyStatusEl, "");
+  }
   if (typeof setTimeout === "function") {
     copyResetTimer = setTimeout(function () {
       if (gen !== copyGeneration) { return; }
