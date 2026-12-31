@@ -125,7 +125,10 @@ test("ignores multiple trailing empty CSV header columns", () => {
   const rates = '{"TX": 0.20}';
   const trips = "state,miles,,\nTX,100,,\n";
   const fuel = "state,gallons,, \nTX,10,, \n";
-  const out = JSON.parse(core.runTool(trips, { fuelText: fuel, ratesText: rates, json: true }));
+  const browserJson = core.runTool(trips, { fuelText: fuel, ratesText: rates, json: true });
+  const cliJson = runCli(trips, fuel, rates, ["--json"]);
+  assert.equal(browserJson, cliJson);
+  const out = JSON.parse(browserJson);
   assert.equal(out.fleet_mpg, "10.00");
   assert.equal(out.total_miles, "100.00");
   assert.equal(out.total_gallons, "10.00");
