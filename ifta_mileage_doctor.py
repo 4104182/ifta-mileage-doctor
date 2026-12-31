@@ -103,10 +103,10 @@ def parse_decimal(value, field, label):
 def parse_state(value, label):
     if not isinstance(value, str) or not value.strip():
         raise InputError(f"{label}: state must be a two-letter code, got {value!r}")
-    code = value.strip().upper()
-    if len(code) != 2 or not code.isalpha():
+    raw = value.strip()
+    if len(raw) != 2 or not (raw.isascii() and raw.isalpha()):
         raise InputError(f"{label}: state must be a two-letter code, got {value!r}")
-    return code
+    return raw.upper()
 
 
 def is_csv_path(path):
