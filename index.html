@@ -1128,10 +1128,12 @@ function attachFileLoader(fileInput, textArea, dropzoneEl, statusEl, readingMsg,
     pending: false,
     notice: null,
     readingMsg: readingMsg,
+    dragDepth: 0,
     cancel: function () {
       loader.revision += 1;
       loader.pending = false;
       loader.notice = null;
+      loader.dragDepth = 0;
       if (fileInput) { fileInput.value = ""; }
       if (dropzoneEl && dropzoneEl.classList) { dropzoneEl.classList.remove("drag-active"); }
       setStatus(statusEl, "");
@@ -1204,7 +1206,6 @@ function attachFileLoader(fileInput, textArea, dropzoneEl, statusEl, readingMsg,
     startFileRead(files[0]);
   });
   if (dropzoneEl && dropzoneEl.addEventListener) {
-    var dragDepth = 0;
     function setDragActive(active) {
       if (dropzoneEl.classList) {
         if (active) { dropzoneEl.classList.add("drag-active"); }
@@ -1213,7 +1214,7 @@ function attachFileLoader(fileInput, textArea, dropzoneEl, statusEl, readingMsg,
     }
     dropzoneEl.addEventListener("dragenter", function (ev) {
       if (ev && ev.preventDefault) { ev.preventDefault(); }
-      dragDepth += 1;
+      loader.dragDepth += 1;
       setDragActive(true);
     });
     dropzoneEl.addEventListener("dragover", function (ev) {
@@ -1223,12 +1224,12 @@ function attachFileLoader(fileInput, textArea, dropzoneEl, statusEl, readingMsg,
     });
     dropzoneEl.addEventListener("dragleave", function (ev) {
       if (ev && ev.preventDefault) { ev.preventDefault(); }
-      dragDepth = Math.max(0, dragDepth - 1);
-      if (dragDepth === 0) { setDragActive(false); }
+      loader.dragDepth = Math.max(0, loader.dragDepth - 1);
+      if (loader.dragDepth === 0) { setDragActive(false); }
     });
     dropzoneEl.addEventListener("drop", function (ev) {
       if (ev && ev.preventDefault) { ev.preventDefault(); }
-      dragDepth = 0;
+      loader.dragDepth = 0;
       setDragActive(false);
       var dtFiles = (ev && ev.dataTransfer && ev.dataTransfer.files) ? ev.dataTransfer.files : [];
       if (dtFiles.length > 0) {

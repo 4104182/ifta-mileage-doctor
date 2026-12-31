@@ -519,3 +519,12 @@ test("setCopyFeedback clears any existing copyResetTimer before scheduling a new
   const setIdx = match[0].indexOf("copyResetTimer = setTimeout");
   assert.ok(clearIdx > -1 && setIdx > clearIdx, "clearTimeout must precede setTimeout");
 });
+
+test("loader.cancel resets dragDepth so drag-active cannot get stuck", () => {
+  const html = require("fs").readFileSync(require("path").join(__dirname, "..", "index.html"), "utf8");
+  const match = html.match(/function attachFileLoader\([\s\S]*?\n\}/);
+  assert.ok(match, "attachFileLoader not found");
+  assert.match(match[0], /dragDepth:\s*0/);
+  assert.match(match[0], /cancel:\s*function\s*\(\)\s*\{[\s\S]*?loader\.dragDepth\s*=\s*0;/);
+  assert.doesNotMatch(match[0], /\bvar dragDepth\b/);
+});
