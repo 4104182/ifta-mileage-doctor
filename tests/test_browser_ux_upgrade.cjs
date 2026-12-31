@@ -608,3 +608,14 @@ test("KPI check badge reflects full fleet when filtered by state", () => {
   assert.equal(h.els["check-badge"].textContent, "CHECK FAILED");
   assert.equal(h.els["check-badge"].classList.contains("fail"), true);
 });
+
+test("runReport handles non-string runToolCsv return without throwing", () => {
+  for (const bad of [{}, 42, false]) {
+    const h = harness();
+    h.context.window.runToolCsv = () => bad;
+    h.els.run.dispatch("click");
+    assert.equal(h.els.download.disabled, false);
+    assert.equal(h.els["download-csv"].disabled, true);
+    assert.equal(h.els.copy.disabled, false);
+  }
+});
