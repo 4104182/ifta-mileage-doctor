@@ -52,7 +52,7 @@ function harness() {
     "input", "fuel", "rates", "quarter", "state", "check", "json",
     "output", "csv-preview-details", "csv-preview",
     "summary-strip", "kpi-mpg", "kpi-quarter", "kpi-miles", "kpi-gallons", "kpi-tax", "kpi-tax-note", "check-badge",
-    "run", "sample", "reset", "copy", "download", "download-csv",
+    "run", "sample", "reset", "copy", "download", "download-csv", "raw-csv",
   ];
   const els = Object.fromEntries(ids.map((id) => [id, new Element(id)]));
   els.download.disabled = true;
@@ -287,4 +287,37 @@ test("KPI summary strip populates on run, highlights credits/check status, and c
   assert.equal(h.els["summary-strip"].hidden, true);
   assert.equal(h.els["check-badge"].hidden, true);
   assert.equal(h.els["kpi-mpg"].textContent, "—");
+});
+
+test("Raw numeric CSV toggle defaults to spreadsheet-safe and matches CLI raw CSV on opt-in", () => {
+  assert.match(html, /<input type="checkbox" id="raw-csv">\s*Raw numeric CSV/);
+  const h = harness();
+  assert.equal(h.els["raw-csv"].checked, false);
+
+  h.els.run.dispatch("click");
+  assert.match(h.els["csv-preview"].textContent, /'-15\.00/);
+  assert.match(h.els["csv-preview"].textContent, /'-3\.90/);
+
+  h.els["download-csv"].dispatch("click");
+  assert.equal(h.downloads.length, 1);
+  assert.match(h.downloads[0].bytes, /'-15\.00/);
+  assert.match(h.downloads[0].bytes, /'-3\.90/);
+
+  // Opting into raw numeric CSV updates preview and download without invalidating report
+  h.els["raw-csv"].checked = true;
+  h.els["raw-csv"].dispatch("change");
+  assert.equal(h.els["download-csv"].disabled, false);
+  assert.match(h.els["csv-preview"].textContent, /,-15\.00,/);
+  assert.match(h.els["csv-preview"].textContent, /,-3\.90$/m);
+  assert.doesNotMatch(h.els["csv-preview"].textContent, /'-15\.00/);
+
+  h.els["download-csv"].dispatch("click");
+  assert.equal(h.downloads.length, 2);
+  assert.match(h.downloads[1].bytes, /,-15\.00,/);
+  assert.match(h.downloads[1].bytes, /,-3\.90\n/);
+  assert.doesNotMatch(h.downloads[1].bytes, /'-15\.00/);
+
+  // Clear all resets toggle back to default spreadsheet-safe mode
+  h.els.reset.dispatch("click");
+  assert.equal(h.els["raw-csv"].checked, false);
 });
