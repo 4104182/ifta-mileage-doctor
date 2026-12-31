@@ -290,3 +290,56 @@ test("#raw-csv toggle exposes accessible formula-injection vs raw numeric helper
   assert.match(html, /formula injection/i);
   assert.match(html, /raw negative numbers/i);
 });
+
+function runFormatSelectedCsv(csvText, rawCsv) {
+  const stubEl = () => ({
+    checked: false, value: "", disabled: false, hidden: false, textContent: "",
+    classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+    addEventListener() {}, setAttribute() {}, getAttribute() { return ""; },
+  });
+  const els = { "raw-csv": { ...stubEl(), checked: rawCsv } };
+  const sandbox = {
+    console,
+    setTimeout() { return 1; },
+    clearTimeout() {},
+    navigator: {},
+    document: {
+      getElementById(id) { return (els[id] ||= stubEl()); },
+      querySelectorAll() { return []; },
+      body: { appendChild() {}, removeChild() {} },
+    },
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(scripts[0], sandbox, { filename: "index.html#core" });
+  vm.runInContext(scripts[1], sandbox, { filename: "index.html#ui" });
+  return vm.runInContext(`formatSelectedCsv(${JSON.stringify(csvText)})`, sandbox);
+}
+
+test("formatSelectedCsv handles negative decimals outside 2 places and keeps header/state/formulas escaped", () => {
+  const sample = [
+    "'-12.34,miles,taxable_gallons,tax_paid_gallons,net_gallons,rate,tax_due",
+    "'-99.00,100.00,10.00,15.00,'-5,'0.20,'-1.2",
+    "OK,100.00,10.00,15.00,'-5.125,'+0.20,'-1.2345",
+    "'=TX,100.00,10.00,15.00,'-TX,'@SUM(A1),'=1+1",
+    "'+AZ,100.00,10.00,15.00,'\\t1,'\\r2,'-0.00",
+    "",
+  ].join("\n");
+
+  const expectedRaw = [
+    "'-12.34,miles,taxable_gallons,tax_paid_gallons,net_gallons,rate,tax_due",
+    "'-99.00,100.00,10.00,15.00,-5,'0.20,-1.2",
+    "OK,100.00,10.00,15.00,-5.125,'+0.20,-1.2345",
+    "'=TX,100.00,10.00,15.00,'-TX,'@SUM(A1),'=1+1",
+    "'+AZ,100.00,10.00,15.00,'\\t1,'\\r2,-0.00",
+    "",
+  ].join("\n");
+
+  assert.equal(runFormatSelectedCsv(sample, true), expectedRaw);
+  assert.equal(runFormatSelectedCsv(sample, false), sample);
+
+  // Preserve CRLF line endings verbatim
+  const crlfIn = "state,tax_due\r\nOK,'-12.345\r\n";
+  const crlfOut = "state,tax_due\r\nOK,-12.345\r\n";
+  assert.equal(runFormatSelectedCsv(crlfIn, true), crlfOut);
+});
