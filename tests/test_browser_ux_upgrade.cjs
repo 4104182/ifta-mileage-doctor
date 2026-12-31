@@ -659,3 +659,23 @@ test("local offline Python CLI verification panel is present and keeps 2 scripts
   const scriptMatches = html.match(/<script\b/gi) || [];
   assert.equal(scriptMatches.length, 2);
 });
+
+test("runReport uses pyTrim for state check so Python-only whitespace skips extra fleet run", () => {
+  for (const ws of ["\u001c", "\u001d", "\u001e", "\u001f", "\u0085"]) {
+    const h = harness();
+    h.els.input.value = JSON.stringify([{ state: "TX", miles: 100 }]);
+    h.els.fuel.value = JSON.stringify([{ state: "TX", gallons: 10 }]);
+    h.els.rates.value = JSON.stringify({ TX: 0.2 });
+    h.els.state.value = ws;
+    h.els.check.checked = true;
+    const origRunTool = h.context.window.runTool;
+    let calls = 0;
+    h.context.window.runTool = function () {
+      calls += 1;
+      return origRunTool.apply(this, arguments);
+    };
+    h.els.run.dispatch("click");
+    assert.equal(calls, 2, `Expected 2 runTool calls (report + JSON summary) for U+${ws.charCodeAt(0).toString(16).toUpperCase()}, got ${calls}`);
+    assert.equal(h.els["check-badge"].textContent, "CHECK PASSED");
+  }
+});
