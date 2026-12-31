@@ -144,6 +144,12 @@ python3 ifta_mileage_doctor.py examples/trips.json --fuel examples/fuel.json --r
 python3 ifta_mileage_doctor.py examples/trips.json --fuel examples/fuel.json --rates examples/rates.json --format csv --csv-safe
 ```
 
+Use CSV trip and fuel logs exported from ELDs or spreadsheets:
+
+```bash
+python3 ifta_mileage_doctor.py examples/trips.csv --fuel examples/fuel.csv --rates examples/rates.json --quarter 2026-Q3
+```
+
 Show one state only (fleet MPG stays fleet-wide, since taxable
 gallons are computed from it). If the selected code has no entries, the
 filtered mileage and fuel totals are zero and there are no state rows;

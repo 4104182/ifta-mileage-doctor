@@ -85,5 +85,11 @@ class TestReadmeCliSync(unittest.TestCase):
         self.assertIn("zero tax rates (`0`) are allowed", readme)
 
 
+
+    def test_readme_documents_csv_example_inputs(self):
+        readme = Path(__file__).resolve().parent.parent.joinpath("README.md").read_text(encoding="utf-8")
+        self.assertIn("examples/trips.csv --fuel examples/fuel.csv --rates examples/rates.json", readme)
+
+
 if __name__ == "__main__":
     unittest.main()
