@@ -619,3 +619,16 @@ test("runReport handles non-string runToolCsv return without throwing", () => {
     assert.equal(h.els.copy.disabled, false);
   }
 });
+
+test("Copy report catches synchronous clipboard.writeText throw", () => {
+  const h = harness();
+  h.context.navigator = {
+    clipboard: {
+      writeText() { throw new Error("SecurityError"); }
+    }
+  };
+  h.els.run.dispatch("click");
+  h.els.copy.dispatch("click");
+  assert.equal(h.els.copy.textContent, "Copy failed");
+  assert.equal(h.els["copy-status"].textContent, "Could not copy report to clipboard.");
+});
