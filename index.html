@@ -1057,14 +1057,17 @@ function updateSummaryStrip(summary, checkEnabled) {
     setStatus(kpiTaxNoteEl, missing.length ? ("Missing rate: " + missing.join(", ")) : "Rate required");
   } else {
     var taxStr = String(rawTax);
-    if (taxStr.charAt(0) === "-") {
+    var isNegativeZero = taxStr.charAt(0) === "-" && !/[1-9]/.test(taxStr.slice(1));
+    var isCredit = taxStr.charAt(0) === "-" && !isNegativeZero;
+    var isDue = !isCredit && !isNegativeZero && /[1-9]/.test(taxStr);
+    if (isCredit) {
       setStatus(kpiTaxEl, taxStr);
       if (kpiTaxEl && kpiTaxEl.classList) { kpiTaxEl.classList.add("credit"); }
       setStatus(kpiTaxNoteEl, "Credit of " + taxStr.slice(1));
     } else {
-      setStatus(kpiTaxEl, taxStr);
-      if (Number(taxStr) > 0 && kpiTaxEl && kpiTaxEl.classList) { kpiTaxEl.classList.add("due"); }
-      setStatus(kpiTaxNoteEl, Number(taxStr) > 0 ? "Tax due" : "Balanced");
+      setStatus(kpiTaxEl, isNegativeZero ? taxStr.slice(1) : taxStr);
+      if (isDue && kpiTaxEl && kpiTaxEl.classList) { kpiTaxEl.classList.add("due"); }
+      setStatus(kpiTaxNoteEl, isDue ? "Tax due" : "Balanced");
     }
   }
   if (checkBadgeEl) {
