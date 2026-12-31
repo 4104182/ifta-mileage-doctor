@@ -1,0 +1,206 @@
+"use strict";
+const { readFileSync } = require("node:fs");
+const { join } = require("node:path");
+const vm = require("node:vm");
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+
+const html = readFileSync(process.env.IFTA_HTML || join(__dirname, "..", "index.html"), "utf8");
+const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+assert.equal(scripts.length, 2);
+
+function harness() {
+  const fileIds = new Set(["file", "fuel-file", "rates-file"]);
+  class ClassList {
+    constructor() { this.set = new Set(); }
+    add(name) { this.set.add(name); }
+    remove(name) { this.set.delete(name); }
+    contains(name) { return this.set.has(name); }
+  }
+  class Element {
+    constructor(id, textContent = "") {
+      this.id = id;
+      this._value = "";
+      this.textContent = textContent;
+      this.checked = false;
+      this.disabled = false;
+      this.hidden = false;
+      this.open = false;
+      this.files = [];
+      this.classList = new ClassList();
+      this.listeners = new Map();
+    }
+    get value() { return this._value; }
+    set value(val) {
+      this._value = val;
+      if (fileIds.has(this.id) && val === "") this.files = [];
+    }
+    addEventListener(event, fn) {
+      const list = this.listeners.get(event) || [];
+      list.push(fn);
+      this.listeners.set(event, list);
+    }
+    dispatch(event, extra = {}) {
+      const ev = Object.assign({ target: this, preventDefault() {} }, extra);
+      for (const listener of this.listeners.get(event) || []) listener(ev);
+    }
+  }
+  const ids = [
+    "file", "fuel-file", "rates-file",
+    "file-dropzone", "fuel-file-dropzone", "rates-file-dropzone",
+    "file-status", "fuel-file-status", "rates-file-status",
+    "input", "fuel", "rates", "quarter", "state", "check", "json",
+    "output", "csv-preview-details", "csv-preview",
+    "run", "sample", "reset", "copy", "download", "download-csv",
+  ];
+  const els = Object.fromEntries(ids.map((id) => [id, new Element(id)]));
+  els.download.disabled = true;
+  els["download-csv"].disabled = true;
+  els.copy.disabled = true;
+  els["csv-preview-details"].hidden = true;
+  const readers = [];
+  const downloads = [];
+  const blobs = new Map();
+  const copied = [];
+  let nextURL = 0;
+  class Reader {
+    constructor() { readers.push(this); }
+    readAsText(file) { if (file.failSync) throw new Error("mock read failure"); this.file = file; }
+    finish(text) { this.result = text; if (this.onload) this.onload(); }
+    fail() { if (this.onerror) this.onerror(); }
+    abort() { if (this.onabort) this.onabort(); }
+  }
+  const document = {
+    getElementById: (id) => els[id] || null,
+    createElement(name) {
+      assert.equal(name, "a");
+      return {
+        click() {
+          const blob = blobs.get(this.href);
+          downloads.push({ name: this.download, type: blob.type, bytes: blob.bytes });
+        },
+      };
+    },
+  };
+  const context = {
+    window: {},
+    document,
+    navigator: {
+      clipboard: {
+        writeText(text) {
+          copied.push(text);
+          return Promise.resolve();
+        },
+      },
+    },
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+    FileReader: Reader,
+    Blob: class {
+      constructor(parts, options = {}) {
+        this.bytes = parts.join("");
+        this.type = options.type || "";
+      }
+    },
+    URL: {
+      createObjectURL(blob) {
+        const url = "fixture:blob:" + ++nextURL;
+        blobs.set(url, blob);
+        return url;
+      },
+      revokeObjectURL(url) { blobs.delete(url); },
+    },
+  };
+  vm.createContext(context);
+  scripts.forEach((script) => vm.runInContext(script, context));
+  return { els, context, readers, downloads, copied };
+}
+
+test("accessible dropzone, reset, copy, and CSV preview markup are present", () => {
+  assert.match(html, /id="file-dropzone"[^>]*data-dropzone="trips"/);
+  assert.match(html, /id="fuel-file-dropzone"[^>]*data-dropzone="fuel"/);
+  assert.match(html, /id="rates-file-dropzone"[^>]*data-dropzone="rates"/);
+  assert.match(html, /id="file-status"[^>]*aria-live="polite"/);
+  assert.match(html, /id="fuel-file-status"[^>]*aria-live="polite"/);
+  assert.match(html, /id="rates-file-status"[^>]*aria-live="polite"/);
+  assert.match(html, /id="reset"[^>]*>Clear all<\/button>/);
+  assert.match(html, /id="copy"[^>]*disabled>Copy report<\/button>/);
+  assert.match(html, /id="output"[^>]*aria-live="polite"/);
+  assert.match(html, /id="csv-preview-details"[^>]*hidden/);
+  assert.match(html, /id="csv-preview"[^>]*aria-live="polite"/);
+});
+
+test("drag-and-drop dropzone toggles drag-active and routes dropped files through race-safe loader", () => {
+  const h = harness();
+  const dz = h.els["fuel-file-dropzone"];
+  dz.dispatch("dragenter");
+  assert.equal(dz.classList.contains("drag-active"), true);
+  dz.dispatch("dragleave");
+  assert.equal(dz.classList.contains("drag-active"), false);
+
+  dz.dispatch("dragenter");
+  dz.dispatch("drop", {
+    dataTransfer: { files: [{ name: "q3-fuel.csv" }] },
+  });
+  assert.equal(dz.classList.contains("drag-active"), false);
+  assert.equal(h.els.run.disabled, true);
+  assert.match(h.els["fuel-file-status"].textContent, /Reading q3-fuel\.csv/);
+
+  h.readers.at(-1).finish("state,gallons\nTX,280\nOK,170\nNM,60\nAZ,90\n");
+  assert.equal(h.els.run.disabled, false);
+  assert.equal(h.els["fuel-file-status"].textContent, "Loaded: q3-fuel.csv");
+  assert.match(h.els.fuel.value, /TX,280/);
+});
+
+test("Clear all resets inputs, options, status chips, pending reads, and CSV preview", () => {
+  const h = harness();
+  h.els.quarter.value = "2026-Q3";
+  h.els.state.value = "TX";
+  h.els.check.checked = true;
+  h.els.run.dispatch("click");
+  assert.equal(h.els["csv-preview-details"].hidden, false);
+  assert.equal(h.els.copy.disabled, false);
+
+  h.els["file-dropzone"].dispatch("drop", { dataTransfer: { files: [{ name: "trips.csv" }] } });
+  const staleReader = h.readers.at(-1);
+  assert.equal(h.els.run.disabled, true);
+
+  h.els.reset.dispatch("click");
+  assert.equal(h.els.input.value, "");
+  assert.equal(h.els.fuel.value, "");
+  assert.equal(h.els.rates.value, "");
+  assert.equal(h.els.quarter.value, "");
+  assert.equal(h.els.state.value, "");
+  assert.equal(h.els.check.checked, false);
+  assert.equal(h.els.json.checked, false);
+  assert.equal(h.els["file-status"].textContent, "");
+  assert.equal(h.els.run.disabled, false);
+  assert.equal(h.els.copy.disabled, true);
+  assert.equal(h.els.download.disabled, true);
+  assert.equal(h.els["download-csv"].disabled, true);
+  assert.equal(h.els["csv-preview-details"].hidden, true);
+  assert.equal(h.els["csv-preview"].textContent, "");
+
+  staleReader.finish("state,miles\nTX,100\n");
+  assert.equal(h.els.input.value, "");
+});
+
+test("Ctrl+Enter runs report, populates CSV preview, and Copy writes fresh report", async () => {
+  const h = harness();
+  h.els.input.dispatch("keydown", { ctrlKey: true, key: "Enter" });
+  assert.match(h.els.output.textContent, /Fleet MPG: 8\.00/);
+  assert.equal(h.els["csv-preview-details"].hidden, false);
+  assert.match(h.els["csv-preview"].textContent, /^state,miles,taxable_gallons,tax_paid_gallons,net_gallons,rate,tax_due/m);
+  assert.equal(h.els.copy.disabled, false);
+
+  h.els.copy.dispatch("click");
+  await new Promise((r) => setImmediate(r));
+  assert.equal(h.copied.length, 1);
+  assert.match(h.copied[0], /Fleet MPG: 8\.00/);
+  assert.equal(h.els.copy.textContent, "Copied!");
+
+  h.els.quarter.value = "2026-Q4";
+  h.els.quarter.dispatch("input");
+  assert.equal(h.els["csv-preview-details"].hidden, true);
+  assert.equal(h.els.copy.disabled, true);
+});
