@@ -48,8 +48,12 @@
     <input type="file" id="file" accept=".json,.csv,application/json,text/csv">
     <label for="input">Trips JSON or CSV (miles by state)</label>
     <textarea id="input" placeholder="Paste trips JSON or CSV (state,miles) here, or load the sample."></textarea>
+    <label for="fuel-file">Fuel JSON or CSV file <span class="hint">(or paste fuel JSON/CSV below)</span></label>
+    <input type="file" id="fuel-file" accept=".json,.csv,application/json,text/csv">
     <label for="fuel">Fuel JSON or CSV (gallons by state)</label>
     <textarea id="fuel"></textarea>
+    <label for="rates-file">Rates JSON file <span class="hint">(or paste rates JSON below)</span></label>
+    <input type="file" id="rates-file" accept=".json,application/json">
     <label for="rates">Rates JSON (tax rate per gallon by state)</label>
     <textarea id="rates"></textarea>
     <div class="row">
@@ -813,6 +817,8 @@ var inputEl = document.getElementById("input");
 var fuelEl = document.getElementById("fuel");
 var ratesEl = document.getElementById("rates");
 var fileEl = document.getElementById("file");
+var fuelFileEl = document.getElementById("fuel-file");
+var ratesFileEl = document.getElementById("rates-file");
 var quarterEl = document.getElementById("quarter");
 var stateEl = document.getElementById("state");
 var checkEl = document.getElementById("check");
@@ -825,8 +831,7 @@ var reportText = null;
 var reportCsv = null;
 var reportIsJson = false;
 var reportInputs = null;
-var fileRevision = 0;
-var filePending = false;
+var fileLoaders = [];
 var needsRun = "Inputs changed. Run to create a new report.";
 function inputSnapshot() {
   return JSON.stringify([inputEl.value, fuelEl.value, ratesEl.value,
@@ -841,60 +846,106 @@ function invalidateReport(message) {
   downloadCsvEl.disabled = true;
   outputEl.textContent = message;
 }
-function cancelFileRead() {
-  fileRevision += 1;
-  filePending = false;
-  runEl.disabled = false;
-  fileEl.value = "";
+function isAnyFilePending() {
+  return fileLoaders.some(function (loader) { return loader.pending; });
 }
-function onTripsEdit() {
-  cancelFileRead();
-  invalidateReport(needsRun);
+function pendingMessage() {
+  for (var i = 0; i < fileLoaders.length; i += 1) {
+    if (fileLoaders[i].pending) { return fileLoaders[i].readingMsg; }
+  }
+  return null;
 }
-inputEl.addEventListener("input", onTripsEdit);
-inputEl.addEventListener("change", onTripsEdit);
-[fuelEl, ratesEl, quarterEl, stateEl, checkEl, jsonEl].forEach(function (element) {
+function syncRunDisabled() {
+  runEl.disabled = isAnyFilePending();
+}
+function cancelAllFileReads() {
+  fileLoaders.forEach(function (loader) { loader.cancel(); });
+  syncRunDisabled();
+}
+function attachFileLoader(fileInput, textArea, readingMsg, cancelledMsg, failedMsg) {
+  var loader = {
+    revision: 0,
+    pending: false,
+    readingMsg: readingMsg,
+    cancel: function () {
+      loader.revision += 1;
+      loader.pending = false;
+      if (fileInput) { fileInput.value = ""; }
+    }
+  };
+  fileLoaders.push(loader);
+  function onTextEdit() {
+    loader.cancel();
+    syncRunDisabled();
+    invalidateReport(pendingMessage() || needsRun);
+  }
+  textArea.addEventListener("input", onTextEdit);
+  textArea.addEventListener("change", onTextEdit);
+  if (!fileInput) { return loader; }
+  fileInput.addEventListener("change", function (ev) {
+    var f = ev.target.files[0];
+    if (!f) {
+      if (loader.pending) {
+        loader.cancel();
+        syncRunDisabled();
+        invalidateReport(pendingMessage() || cancelledMsg);
+      }
+      return;
+    }
+    var revision = ++loader.revision;
+    loader.pending = true;
+    syncRunDisabled();
+    textArea.value = "";
+    invalidateReport(readingMsg);
+    function failed() {
+      if (revision !== loader.revision || !loader.pending) { return; }
+      loader.cancel();
+      syncRunDisabled();
+      invalidateReport(pendingMessage() || failedMsg);
+    }
+    try {
+      var reader = new FileReader();
+      reader.onload = function () {
+        if (revision !== loader.revision || !loader.pending) { return; }
+        loader.pending = false;
+        textArea.value = String(reader.result);
+        syncRunDisabled();
+        invalidateReport(pendingMessage() || needsRun);
+      };
+      reader.onerror = failed;
+      reader.onabort = failed;
+      reader.readAsText(f);
+    } catch (_) { failed(); }
+  });
+  return loader;
+}
+attachFileLoader(
+  fileEl, inputEl,
+  "Reading trips file…",
+  "File read cancelled. Paste trips JSON or select a file.",
+  "Could not read trips file. Paste trips JSON or select a file."
+);
+attachFileLoader(
+  fuelFileEl, fuelEl,
+  "Reading fuel file…",
+  "File read cancelled. Paste fuel JSON/CSV or select a file.",
+  "Could not read fuel file. Paste fuel JSON/CSV or select a file."
+);
+attachFileLoader(
+  ratesFileEl, ratesEl,
+  "Reading rates file…",
+  "File read cancelled. Paste rates JSON or select a file.",
+  "Could not read rates file. Paste rates JSON or select a file."
+);
+[quarterEl, stateEl, checkEl, jsonEl].forEach(function (element) {
   function change() {
-    invalidateReport(filePending ? "Reading trips file…" : needsRun);
+    invalidateReport(pendingMessage() || needsRun);
   }
   element.addEventListener("input", change);
   element.addEventListener("change", change);
 });
-fileEl.addEventListener("change", function (ev) {
-  var f = ev.target.files[0];
-  if (!f) {
-    if (filePending) {
-      cancelFileRead();
-      invalidateReport("File read cancelled. Paste trips JSON or select a file.");
-    }
-    return;
-  }
-  var revision = ++fileRevision;
-  filePending = true;
-  runEl.disabled = true;
-  inputEl.value = "";
-  invalidateReport("Reading trips file…");
-  function failed() {
-    if (revision !== fileRevision || !filePending) { return; }
-    cancelFileRead();
-    invalidateReport("Could not read trips file. Paste trips JSON or select a file.");
-  }
-  try {
-    var reader = new FileReader();
-    reader.onload = function () {
-      if (revision !== fileRevision || !filePending) { return; }
-      filePending = false;
-      runEl.disabled = false;
-      inputEl.value = String(reader.result);
-      invalidateReport(needsRun);
-    };
-    reader.onerror = failed;
-    reader.onabort = failed;
-    reader.readAsText(f);
-  } catch (_) { failed(); }
-});
 function loadSample() {
-  cancelFileRead();
+  cancelAllFileReads();
   inputEl.value = SAMPLE_TRIPS;
   fuelEl.value = SAMPLE_FUEL;
   ratesEl.value = SAMPLE_RATES;
@@ -910,7 +961,7 @@ function triggerDownload(content, filename, mime) {
   URL.revokeObjectURL(a.href);
 }
 runEl.addEventListener("click", function () {
-  if (filePending) { return; }
+  if (isAnyFilePending()) { return; }
   reportText = null;
   reportCsv = null;
   reportIsJson = false;
@@ -944,7 +995,7 @@ runEl.addEventListener("click", function () {
   downloadCsvEl.disabled = (reportCsv === null);
 });
 downloadEl.addEventListener("click", function () {
-  if (filePending || reportText === null) { return; }
+  if (isAnyFilePending() || reportText === null) { return; }
   if (reportInputs !== inputSnapshot()) {
     invalidateReport(needsRun);
     return;
@@ -953,7 +1004,7 @@ downloadEl.addEventListener("click", function () {
   triggerDownload(reportText, meta.filename, meta.mime);
 });
 downloadCsvEl.addEventListener("click", function () {
-  if (filePending || reportCsv === null) { return; }
+  if (isAnyFilePending() || reportCsv === null) { return; }
   if (reportInputs !== inputSnapshot()) {
     invalidateReport(needsRun);
     return;
