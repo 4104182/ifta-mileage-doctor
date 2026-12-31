@@ -1443,7 +1443,7 @@ function runReport() {
             json: true
           });
       var checkPassed;
-      if (opts.check && opts.state && opts.state.trim()) {
+      if (opts.check && opts.state && pyTrim(opts.state)) {
         var fleetJsonText = window.runTool(inputEl.value, {
           fuelText: opts.fuelText,
           ratesText: opts.ratesText,
