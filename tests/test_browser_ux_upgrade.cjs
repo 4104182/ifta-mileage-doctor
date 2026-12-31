@@ -586,3 +586,25 @@ test("runReport handles falsy or non-string runTool return without throwing", ()
     assert.equal(h.els.copy.disabled, true);
   }
 });
+
+test("KPI check badge reflects full fleet when filtered by state", () => {
+  const h = harness();
+  h.els.input.value = JSON.stringify([{ state: "TX", miles: 100 }, { state: "OK", miles: 100 }]);
+  h.els.fuel.value = JSON.stringify([{ state: "TX", gallons: 10 }, { state: "OK", gallons: 10 }]);
+  h.els.rates.value = JSON.stringify({ TX: 0.2 });
+  h.els.state.value = "TX";
+  h.els.check.checked = true;
+  h.els.run.dispatch("click");
+  assert.match(h.els.output.textContent, /CHECK FAILED: missing rate for state\(s\) with miles: OK/);
+  assert.equal(h.els["check-badge"].textContent, "CHECK FAILED");
+  assert.equal(h.els["check-badge"].classList.contains("fail"), true);
+  assert.equal(h.els["check-badge"].classList.contains("pass"), false);
+
+  h.els.input.value = JSON.stringify([{ state: "TX", miles: 100 }]);
+  h.els.fuel.value = JSON.stringify([{ state: "TX", gallons: 10 }, { state: "OK", gallons: 10 }]);
+  h.els.rates.value = JSON.stringify({ TX: 0.2, OK: 0.19 });
+  h.els.json.checked = true;
+  h.els.run.dispatch("click");
+  assert.equal(h.els["check-badge"].textContent, "CHECK FAILED");
+  assert.equal(h.els["check-badge"].classList.contains("fail"), true);
+});
