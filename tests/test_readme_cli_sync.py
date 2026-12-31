@@ -18,6 +18,14 @@ def extract_readme_options_section(text: str) -> str:
     return match.group(1)
 
 
+def extract_readme_section(text: str, heading: str) -> str:
+    pattern = rf"^## {re.escape(heading)}\s*$(.*?)(?=^## |\Z)"
+    match = re.search(pattern, text, flags=re.M | re.S)
+    if not match:
+        raise AssertionError(f"README.md is missing the '## {heading}' section")
+    return match.group(1)
+
+
 def extract_readme_flags(section: str) -> set[str]:
     table_rows = re.findall(r"^\|\s*`([^`]+)`\s*\|", section, flags=re.M)
     flags = set()
@@ -89,6 +97,14 @@ class TestReadmeCliSync(unittest.TestCase):
     def test_readme_documents_csv_example_inputs(self):
         readme = Path(__file__).resolve().parent.parent.joinpath("README.md").read_text(encoding="utf-8")
         self.assertIn("examples/trips.csv --fuel examples/fuel.csv --rates examples/rates.json", readme)
+
+
+    def test_readme_tests_section_matches_ci_commands(self):
+        readme = README.read_text(encoding="utf-8")
+        tests_section = extract_readme_section(readme, "Tests")
+        self.assertIn("python3 -m unittest discover -s tests -v", tests_section)
+        self.assertIn("node --test tests/*.cjs", tests_section)
+        self.assertNotIn("pytest", tests_section)
 
 
 if __name__ == "__main__":
