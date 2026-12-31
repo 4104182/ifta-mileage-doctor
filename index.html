@@ -354,7 +354,8 @@ function parseState(value, label) {
 }
 
 function loadJsonText(text, label, csvColumns) {
-  try { return JSON.parse(text); }
+  var raw = typeof text === "string" && text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text;
+  try { return JSON.parse(raw); }
   catch (e) {
     var s = String(text || "");
     if (s.charCodeAt(0) === 0xFEFF) { s = s.slice(1); }

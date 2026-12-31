@@ -234,3 +234,21 @@ class TestFormulaStateAndCsvSafety(unittest.TestCase):
                 self.assertEqual(csv_safe_cell(val), "'" + val)
         self.assertEqual(csv_safe_cell("TX"), "TX")
         self.assertEqual(csv_safe_cell("12.34"), "12.34")
+
+    def test_json_inputs_strip_single_leading_utf8_bom(self):
+        bom = "\ufeff"
+        self.assertEqual(
+            load_trips(bom + '[{"state":"TX","miles":100}]'),
+            {"TX": Decimal("100")},
+        )
+        self.assertEqual(
+            load_fuel(bom + '[{"state":"TX","gallons":20}]'),
+            {"TX": Decimal("20")},
+        )
+        self.assertEqual(
+            load_rates(bom + '{"TX":"0.20"}'),
+            {"TX": Decimal("0.20")},
+        )
+        # A double BOM must still fail cleanly as invalid JSON
+        with self.assertRaises(InputError):
+            load_rates(bom + bom + '{"TX":"0.20"}')
