@@ -1543,9 +1543,12 @@ downloadEl.addEventListener("click", function () {
 });
 if (rawCsvEl && rawCsvEl.addEventListener) {
   rawCsvEl.addEventListener("change", function () {
-    if (reportCsv !== null && !isAnyFilePending() && reportInputs === inputSnapshot()) {
-      updateCsvPreview(formatSelectedCsv(reportCsv));
+    if (reportCsv === null || isAnyFilePending()) { return; }
+    if (reportInputs !== inputSnapshot()) {
+      invalidateReport(needsRun);
+      return;
     }
+    updateCsvPreview(formatSelectedCsv(reportCsv));
   });
 }
 downloadCsvEl.addEventListener("click", function () {
