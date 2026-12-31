@@ -539,3 +539,14 @@ class NegativeZeroRateNormalizationTests(unittest.TestCase):
         list_rates = load_rates('[{"state": "TX", "rate": -0.0}, {"state": "OK", "rate": "-0"}]')
         self.assertEqual(f"{list_rates['TX']:.2f}", "0.00")
         self.assertEqual(f"{list_rates['OK']:.2f}", "0.00")
+
+
+class NegativeZeroTaxDueNormalizationTests(unittest.TestCase):
+    def test_build_return_normalizes_negative_zero_tax_due(self):
+        trips = {"TX": Decimal("100"), "OK": Decimal("100")}
+        fuel = {"TX": Decimal("10"), "OK": Decimal("30")}
+        rates = {"TX": Decimal("0.20"), "OK": Decimal("0.00")}
+        result = build_return(trips, fuel, rates)
+        self.assertEqual(f"{result['states']['OK']['tax_due']:.2f}", "0.00")
+        self.assertEqual(doctor.return_to_json(result)["states"]["OK"]["tax_due"], "0.00")
+        self.assertIn("OK,100.00,20.00,30.00,'-10.00,0.00,0.00", doctor.format_csv(result, safe=True))
