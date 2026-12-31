@@ -58,3 +58,14 @@ test("repeated trip and fuel labels remain valid inputs",()=>{
   });
   assert.ok(!result.startsWith("error:")); assert.equal(result,run());
 });
+
+for (const [name, state] of [
+ ["eszett", "\u00df"],
+ ["long s", "\u017fa"],
+ ["kelvin sign", "c\u212a"]
+]) {
+ test("reject non-ASCII state code before uppercasing: " + name, () => {
+  const result = run({ tripsText: JSON.stringify([{ state, miles: "10" }]) });
+  assert.match(result, /^error: trip 0: state must be a two-letter code, got /);
+ });
+}
