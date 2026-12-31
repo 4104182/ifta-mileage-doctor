@@ -125,3 +125,28 @@ test("rejects values exceeding Python 28-digit Decimal quantize precision and ex
   });
   assert.match(hugeExp, /^error: numeric input exceeds supported arithmetic limits\n$/);
 });
+
+test("rejects extreme exponent spans when adding decimal values", () => {
+  const fuel = JSON.stringify([{ state: "TX", gallons: 10 }]);
+  const rates = JSON.stringify({ TX: 0.2 });
+
+  const okSpan = run({
+    tripsText: JSON.stringify([
+      { state: "TX", miles: "1e25" },
+      { state: "TX", miles: "1e-25" },
+    ]),
+    fuelText: fuel,
+    ratesText: rates,
+  });
+  assert.doesNotMatch(okSpan, /^error:/);
+
+  const extremeSpan = run({
+    tripsText: JSON.stringify([
+      { state: "TX", miles: "1e10000" },
+      { state: "TX", miles: "1e-10000" },
+    ]),
+    fuelText: fuel,
+    ratesText: rates,
+  });
+  assert.match(extremeSpan, /^error: numeric input exceeds supported arithmetic limits\n$/);
+});
