@@ -70,6 +70,8 @@
   .copy-status { font-size: 12px; color: #116b3d; font-weight: 600; align-self: center; }
   .copy-status:empty { display: none; }
   pre.output-error { border: 2px solid #8c2d19; }
+  .noscript-note { background: #fff9e6; border: 1px solid #d4a72c; color: #1c2733; border-radius: 10px; padding: 12px 14px; margin: 0 0 16px; font-size: 14px; line-height: 1.5; }
+  .noscript-note code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
 </style>
 </head>
 <body>
@@ -80,6 +82,12 @@
   </div>
 </header>
 <main>
+  <noscript>
+    <div class="noscript-note" role="note">
+      JavaScript is disabled, so the in-browser calculator cannot run. Use the offline Python CLI instead:
+      <code>python3 ifta_mileage_doctor.py examples/trips.json --fuel examples/fuel.json --rates examples/rates.json</code>
+    </div>
+  </noscript>
   <div class="card">
     <label for="file">Trips JSON or CSV file <span class="hint">(or paste trips JSON/CSV below)</span></label>
     <div class="dropzone" id="file-dropzone" data-dropzone="trips" role="region" aria-label="Trips file dropzone">
