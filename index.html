@@ -66,6 +66,7 @@
   .check-badge.fail { background: #fdeae6; color: #8c2d19; }
   .raw-csv-toggle { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 500; color: #33465c; cursor: pointer; }
   .raw-csv-toggle input[type="checkbox"] { margin: 0; width: auto; }
+  .raw-csv-hint { display: block; flex-basis: 100%; margin: 2px 0 0; font-size: 12px; color: #5a6a7d; line-height: 1.4; }
 </style>
 </head>
 <body>
@@ -128,7 +129,8 @@
       <button id="copy" type="button" class="secondary" disabled>Copy report</button>
       <button id="download" type="button" disabled>Download report</button>
       <button id="download-csv" type="button" class="secondary" disabled>Download CSV</button>
-      <label class="raw-csv-toggle" for="raw-csv"><input type="checkbox" id="raw-csv"> Raw numeric CSV</label>
+      <label class="raw-csv-toggle" for="raw-csv" aria-describedby="raw-csv-hint" title="Unchecked prefixes negative values with an apostrophe for spreadsheet formula-injection protection. Checked exports raw negative numbers matching CLI --format csv."><input type="checkbox" id="raw-csv"> Raw numeric CSV</label>
+      <span id="raw-csv-hint" class="raw-csv-hint" role="note">Off (default): prefixes leading <code>-</code> values with <code>'</code> to protect spreadsheets from formula injection. On: exports raw negative numbers for numeric imports and CLI parity.</span>
     </div>
     <p class="shortcut-hint">Tip: press <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (or <kbd>⌘</kbd>+<kbd>Enter</kbd>) inside any field to run.</p>
     <div id="summary-strip" class="summary-strip" role="region" aria-label="Return summary" hidden>
