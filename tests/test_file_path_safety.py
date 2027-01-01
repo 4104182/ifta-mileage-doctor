@@ -50,6 +50,7 @@ class TestFilePathSafety(unittest.TestCase):
                 ],
                 capture_output=True,
                 text=True,
+                timeout=30,
             )
             self.assertEqual(proc.returncode, 2)
             self.assertIn("symlinks are not allowed", proc.stderr)
@@ -71,6 +72,7 @@ class TestFilePathSafety(unittest.TestCase):
                 cwd=tmp,
                 capture_output=True,
                 text=True,
+                timeout=30,
             )
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertEqual(list(Path(tmp).iterdir()), [])

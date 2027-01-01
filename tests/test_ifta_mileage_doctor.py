@@ -367,7 +367,7 @@ class TestCli(unittest.TestCase):
     def run_cli(self, *args, stdin_data=None):
         cmd = [sys.executable, "ifta_mileage_doctor.py", *args]
         return subprocess.run(cmd, cwd=ROOT, input=stdin_data, text=True,
-                              capture_output=True, check=False)
+                              capture_output=True, check=False, timeout=30)
 
     def base_args(self):
         return ["examples/trips.json", "--fuel", "examples/fuel.json",
@@ -496,7 +496,7 @@ class TestCli(unittest.TestCase):
     def test_module_run(self):
         result = subprocess.run(
             [sys.executable, "-m", "ifta_mileage_doctor", *self.base_args()],
-            cwd=ROOT, text=True, capture_output=True, check=False)
+            cwd=ROOT, text=True, capture_output=True, check=False, timeout=30)
         self.assertEqual(result.returncode, 0)
         self.assertIn("Fleet MPG: 8.00", result.stdout)
 
