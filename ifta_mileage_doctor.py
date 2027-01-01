@@ -518,6 +518,7 @@ def read_file(path, label, max_bytes=MAX_INPUT_BYTES):
         | getattr(os, "O_NONBLOCK", 0)
         | getattr(os, "O_NOCTTY", 0)
         | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_CLOEXEC", 0)
     )
     try:
         fd = os.open(path, flags)
@@ -538,7 +539,10 @@ def read_file(path, label, max_bytes=MAX_INPUT_BYTES):
     except OSError as exc:
         raise InputError(f"cannot read {label} file {path}: {exc.strerror or exc}") from exc
     finally:
-        os.close(fd)
+        try:
+            os.close(fd)
+        except OSError:
+            pass
     if len(raw) > max_bytes:
         raise InputError(f"cannot read {label} file {path}: input exceeds {max_bytes} bytes")
     try:
