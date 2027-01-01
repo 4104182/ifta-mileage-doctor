@@ -47,6 +47,7 @@ class TestReadmeCliSync(unittest.TestCase):
             capture_output=True,
             text=True,
             check=True,
+            timeout=30,
         )
         help_text = proc.stdout
         section = extract_readme_options_section(README.read_text(encoding="utf-8"))

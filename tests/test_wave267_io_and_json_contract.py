@@ -17,7 +17,7 @@ EXAMPLES = ROOT / "examples"
 
 class TestWave267IoAndJsonContract(unittest.TestCase):
     def _run(self, *args):
-        return subprocess.run([sys.executable, str(CLI), *args], capture_output=True, text=True)
+        return subprocess.run([sys.executable, str(CLI), *args], capture_output=True, text=True, timeout=30)
 
     def test_missing_file_errors_for_all_three_inputs_exit_2(self):
         trips = str(EXAMPLES / "trips.json")

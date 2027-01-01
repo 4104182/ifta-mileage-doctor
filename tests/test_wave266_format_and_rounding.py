@@ -16,7 +16,7 @@ EXAMPLES = ROOT / "examples"
 
 class TestWave266FormatAndRounding(unittest.TestCase):
     def _run(self, *args):
-        return subprocess.run([sys.executable, str(CLI), *args], capture_output=True, text=True)
+        return subprocess.run([sys.executable, str(CLI), *args], capture_output=True, text=True, timeout=30)
 
     def test_format_text_grand_total_branches(self):
         balanced = build_return({"TX": Decimal("100")}, {"TX": Decimal("10")}, {"TX": Decimal("0.20")})
