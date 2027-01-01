@@ -9,7 +9,7 @@ const { test } = require("node:test");
 
 const repoRoot = join(__dirname, "..");
 const html = readFileSync(process.env.IFTA_HTML || join(repoRoot, "index.html"), "utf8");
-const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+const scripts = [...html.matchAll(/<script(?![^>]*type=["']application\/ld\+json["'])(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
 assert.equal(scripts.length, 2, "index.html must keep exactly 2 <script> blocks");
 
 const EXPECTED_JSON_KEYS = [

@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 
 const html = readFileSync(process.env.IFTA_HTML || join(__dirname, "..", "index.html"), "utf8");
-const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+const scripts = [...html.matchAll(/<script(?![^>]*type=["']application\/ld\+json["'])(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
 assert.equal(scripts.length, 2);
 
 function harness() {
@@ -379,7 +379,7 @@ test("Copy report falls back to execCommand when navigator.clipboard is unavaila
   const removed = [];
   let timers = [];
   let execResult = true;
-  const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  const scripts = [...html.matchAll(/<script(?![^>]*type=["']application\/ld\+json["'])(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
   const ctx = {
     console,
     navigator: {},
@@ -521,7 +521,7 @@ test("print stylesheet produces a clean PDF/print report by hiding input chrome"
   assert.match(html, /@media print\s*\{[\s\S]*\.kpi-card\s*\{/);
   assert.doesNotMatch(html, /\.controls\b|\.summary-card\b/);
   assert.match(html, /pre#output\s*\{[^}]*background:\s*#ffffff;/);
-  const scriptMatches = html.match(/<script\b/gi) || [];
+  const scriptMatches = html.match(/<script\b(?![^>]*type=["']application\/ld\+json["'])/gi) || [];
   assert.equal(scriptMatches.length, 2);
 });
 
@@ -656,7 +656,7 @@ test("local offline Python CLI verification panel is present and keeps 2 scripts
   assert.match(html, /python3 ifta_mileage_doctor\.py examples\/trips\.csv --fuel examples\/fuel\.csv --rates examples\/rates\.json --check/);
   assert.match(html, /python3 ifta_mileage_doctor\.py examples\/trips\.json --fuel examples\/fuel\.json --rates examples\/rates\.json --format csv/);
   assert.match(html, /@media print[\s\S]*#local-verify-details/);
-  const scriptMatches = html.match(/<script\b/gi) || [];
+  const scriptMatches = html.match(/<script\b(?![^>]*type=["']application\/ld\+json["'])/gi) || [];
   assert.equal(scriptMatches.length, 2);
 });
 

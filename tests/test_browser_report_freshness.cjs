@@ -8,7 +8,7 @@ const {test} = require("node:test");
 // Synthetic DOM/FileReader/Blob stubs. Executes the actual inline browser
 // scripts, with deterministic delayed file callbacks and no network.
 const html = readFileSync(process.env.IFTA_HTML || join(__dirname, "..", "index.html"), "utf8");
-const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(match => match[1]);
+const scripts = [...html.matchAll(/<script(?![^>]*type=["']application\/ld\+json["'])(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(match => match[1]);
 assert.equal(scripts.length, 2);
 function harness() {
   class Element {

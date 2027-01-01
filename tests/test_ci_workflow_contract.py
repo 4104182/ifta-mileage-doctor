@@ -24,7 +24,7 @@ class TestCiWorkflowContract(unittest.TestCase):
 
     def test_index_html_keeps_two_scripts_and_nonempty_core(self):
         html = INDEX_HTML.read_text(encoding="utf-8")
-        scripts = re.findall(r"<script(?:\s[^>]*)?>([\s\S]*?)</script>", html)
+        scripts = re.findall(r"<script(?![^>]*type=[\"']application/ld\+json[\"'])(?:\s[^>]*)?>([\s\S]*?)</script>", html)
         self.assertEqual(len(scripts), 2)
         core_match = re.search(r'<script id="core">([\s\S]*?)</script>', html)
         self.assertIsNotNone(core_match)
