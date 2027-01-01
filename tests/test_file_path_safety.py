@@ -78,5 +78,25 @@ class TestFilePathSafety(unittest.TestCase):
             self.assertEqual(list(Path(tmp).iterdir()), [])
 
 
+    def test_read_file_uses_o_cloexec_and_guards_close_on_error(self):
+        src = CLI.read_text(encoding="utf-8")
+        self.assertIn('getattr(os, "O_CLOEXEC", 0)', src)
+
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fp = Path(tmp) / "ok.json"
+            fp.write_text('[{"state": "TX", "miles": 10}]', encoding="utf-8")
+            real_close = os.close
+
+            def bad_close(fd):
+                try:
+                    real_close(fd)
+                finally:
+                    raise OSError("close failed")
+
+            with mock.patch("ifta_mileage_doctor.os.close", side_effect=bad_close):
+                self.assertEqual(read_file(str(fp), "trips"), '[{"state": "TX", "miles": 10}]')
+
 if __name__ == "__main__":
     unittest.main()
