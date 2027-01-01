@@ -17,7 +17,7 @@ CLI = ROOT / "ifta_mileage_doctor.py"
 class TestExamplesAndMetadata(unittest.TestCase):
     def _run(self, *args, module=False):
         cmd = [sys.executable, "-m", "ifta_mileage_doctor", *args] if module else [sys.executable, str(CLI), *args]
-        return subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+        return subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=30)
 
     def test_pyproject_version_matches_module_version(self):
         pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
