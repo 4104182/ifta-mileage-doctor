@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+* Tax rates are reported with all their published decimals. A rate of
+  0.1925 was shown as 0.19 in text, JSON, and CSV reports, so the
+  reported rate did not reproduce the reported tax.
+
 ## 1.0.0 - 2026-11-06
 
 Initial release.

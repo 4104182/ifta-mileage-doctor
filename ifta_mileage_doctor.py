@@ -389,6 +389,12 @@ def gallons_str(amount):
     return f"{amount:.2f}"
 
 
+def rate_str(rate):
+    """At least two decimals, and all the published ones: IFTA rates have up to four."""
+    whole, _, fraction = f"{rate:.6f}".partition(".")
+    return f"{whole}.{fraction.rstrip('0').ljust(2, '0')}"
+
+
 _CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
 
@@ -421,7 +427,7 @@ def format_csv(result, safe=False):
             gallons_str(entry["taxable_gallons"]),
             gallons_str(entry["tax_paid_gallons"]),
             gallons_str(entry["net_gallons"]),
-            money_str(entry["rate"]) if entry["rate"] is not None else "",
+            rate_str(entry["rate"]) if entry["rate"] is not None else "",
             money_str(entry["tax_due"]) if entry["tax_due"] is not None else "",
         ]
         writer.writerow([csv_safe_cell(cell) for cell in row] if safe else row)
@@ -450,7 +456,7 @@ def format_text(result):
                  f"{'Net gal':>10} {'Rate':>6} {'Tax due':>10}")
     for state in sorted(result["states"]):
         entry = result["states"][state]
-        rate = money_str(entry["rate"]) if entry["rate"] is not None else "n/a"
+        rate = rate_str(entry["rate"]) if entry["rate"] is not None else "n/a"
         tax = money_str(entry["tax_due"]) if entry["tax_due"] is not None else "n/a"
         lines.append(f"{state:<6} {gallons_str(entry['miles']):>10} "
                      f"{gallons_str(entry['taxable_gallons']):>12} "
@@ -498,7 +504,7 @@ def return_to_json(result):
                 "taxable_gallons": gallons_str(entry["taxable_gallons"]),
                 "tax_paid_gallons": gallons_str(entry["tax_paid_gallons"]),
                 "net_gallons": gallons_str(entry["net_gallons"]),
-                "rate": money_str(entry["rate"]) if entry["rate"] is not None else None,
+                "rate": rate_str(entry["rate"]) if entry["rate"] is not None else None,
                 "tax_due": (money_str(entry["tax_due"])
                             if entry["tax_due"] is not None else None),
             }
