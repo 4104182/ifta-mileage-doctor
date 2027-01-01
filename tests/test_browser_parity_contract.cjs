@@ -489,6 +489,15 @@ test("CSV column errors, zero-MPG errors, half-cent ROUND_HALF_UP ties, and 4-de
       },
       "csv-safe",
     ],
+    ...["0", "0.2", "0.3250", "0.0001", "0.1234565", "0.1234575", "0.9999999", "1E-30", "12.5", "3"].map((rate) => [
+      `reported rate ${rate}`,
+      {
+        trips: '[{"state":"TX","miles":600},{"state":"OK","miles":600}]',
+        fuel: '[{"state":"TX","gallons":99},{"state":"OK","gallons":101}]',
+        rates: JSON.stringify({ TX: rate, OK: "0.1925" }),
+      },
+      "json",
+    ]),
   ]) {
     if (mode === "json") {
       const jsOut = core.runTool(files.trips, { fuelText: files.fuel, ratesText: files.rates, json: true });

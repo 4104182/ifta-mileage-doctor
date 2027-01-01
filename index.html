@@ -378,6 +378,20 @@ function fmt2(d) {
   if (pointPos > 0) { return sign + digits.slice(0, pointPos) + "." + digits.slice(pointPos); }
   return sign + "0." + "0".repeat(-pointPos) + digits;
 }
+/* Python rate_str: at least two decimals, and all the published ones (up to six). */
+function fmtRate(d) {
+  if (d.exp >= -2) { return fmt2(d); }
+  var coef = d.coef;
+  if (d.exp >= -6) { coef *= 10n ** BigInt(d.exp + 6); }
+  else {
+    var divisor = 10n ** BigInt(-6 - d.exp);
+    var twice = (coef % divisor) * 2n;
+    coef /= divisor;
+    if (twice > divisor || (twice === divisor && coef % 2n === 1n)) { coef += 1n; }
+  }
+  var digits = coef.toString().padStart(7, "0");
+  return digits.slice(0, -6) + "." + digits.slice(-6).replace(/0+$/, "").padEnd(2, "0");
+}
 
 /* ---- Input handling, mirroring the Python module ---- */
 function InputError(message) { this.message = message; }
@@ -865,7 +879,7 @@ function formatText(result) {
     padLeft("Tax-paid gal", 13) + " " + padLeft("Net gal", 10) + " " + padLeft("Rate", 6) + " " + padLeft("Tax due", 10));
   Object.keys(result.states).sort().forEach(function (state) {
     var e = result.states[state];
-    var rate = e.rate !== null ? fmt2(e.rate) : "n/a";
+    var rate = e.rate !== null ? fmtRate(e.rate) : "n/a";
     var tax = e.tax_due !== null ? fmt2(e.tax_due) : "n/a";
     lines.push(padRight(state, 6) + " " + padLeft(fmt2(e.miles), 10) + " " +
       padLeft(fmt2(e.taxable_gallons), 12) + " " + padLeft(fmt2(e.tax_paid_gallons), 13) + " " +
@@ -904,7 +918,7 @@ function returnToJson(result) {
       taxable_gallons: fmt2(e.taxable_gallons),
       tax_paid_gallons: fmt2(e.tax_paid_gallons),
       net_gallons: fmt2(e.net_gallons),
-      rate: e.rate !== null ? fmt2(e.rate) : null,
+      rate: e.rate !== null ? fmtRate(e.rate) : null,
       tax_due: e.tax_due !== null ? fmt2(e.tax_due) : null
     };
   });
@@ -963,7 +977,7 @@ function formatCsv(result) {
       fmt2(e.taxable_gallons),
       fmt2(e.tax_paid_gallons),
       fmt2(e.net_gallons),
-      e.rate !== null ? fmt2(e.rate) : "",
+      e.rate !== null ? fmtRate(e.rate) : "",
       e.tax_due !== null ? fmt2(e.tax_due) : ""
     ].map(csvSafeCell).join(","));
   });
