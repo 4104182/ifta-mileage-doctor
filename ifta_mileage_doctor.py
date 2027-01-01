@@ -95,7 +95,11 @@ def parse_decimal(value, field, label):
             raise InputError(f"{label}: {field} is not a valid number: {value!r}")
     else:
         raise InputError(f"{label}: {field} must be a number, got {value!r}")
-    if not amount.is_finite():
+    try:
+        is_finite = amount.is_finite()
+    except InvalidOperation:
+        raise InputError(f"{label}: {field} must be finite")
+    if not is_finite:
         raise InputError(f"{label}: {field} must be finite")
     return amount
 
@@ -325,6 +329,8 @@ def build_return(miles_by_state, gallons_by_state, rates_by_state, quarter=None)
     if total_gallons <= 0:
         raise InputError("cannot compute fleet MPG: total fuel gallons is 0")
     mpg_exact = total_miles / total_gallons
+    if mpg_exact <= 0:
+        raise InputError("cannot compute fleet MPG: ratio underflows to 0")
     mpg = mpg_exact.quantize(MPG_PLACES, rounding=ROUND_HALF_UP)
     states = {}
     grand_total = Decimal("0.00")
