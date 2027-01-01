@@ -285,7 +285,8 @@ test("browser raw-mode CSV (#raw-csv checked) matches Python CLI --format csv by
 });
 
 test("#raw-csv toggle exposes accessible formula-injection vs raw numeric helper note", () => {
-  assert.match(html, /aria-describedby="raw-csv-hint"/);
+  assert.match(html, /<input[^>]*id="raw-csv"[^>]*aria-describedby="raw-csv-hint"/);
+  assert.doesNotMatch(html, /<label[^>]*for="raw-csv"[^>]*aria-describedby="raw-csv-hint"/);
   assert.match(html, /id="raw-csv-hint"[^>]*role="note"/);
   assert.match(html, /formula injection/i);
   assert.match(html, /raw negative numbers/i);

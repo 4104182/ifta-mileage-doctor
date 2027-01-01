@@ -304,7 +304,7 @@ test("KPI summary strip populates on run, highlights credits/check status, and c
 });
 
 test("Raw numeric CSV toggle defaults to spreadsheet-safe and matches CLI raw CSV on opt-in", () => {
-  assert.match(html, /<input type="checkbox" id="raw-csv">\s*Raw numeric CSV/);
+  assert.match(html, /<input type="checkbox" id="raw-csv" aria-describedby="raw-csv-hint">\s*Raw numeric CSV/);
   const h = harness();
   assert.equal(h.els["raw-csv"].checked, false);
 
