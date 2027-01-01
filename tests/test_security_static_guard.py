@@ -76,13 +76,11 @@ class TestStaticSecurityGuard(unittest.TestCase):
         self.assertIn("assertNoDuplicateJsonKeys", joined)
         self.assertIn("Object.prototype.hasOwnProperty.call", joined)
 
-    def test_patched_cli_test_helpers_use_subprocess_timeouts(self):
-        for rel in (
-            "tests/test_examples_smoke.py",
-            "tests/test_file_path_safety.py",
-            "tests/test_ifta_mileage_doctor.py",
-        ):
-            path = ROOT / rel
+    def test_all_python_tests_use_subprocess_timeouts(self):
+        test_files = sorted((ROOT / "tests").glob("*.py"))
+        self.assertGreater(len(test_files), 0)
+        for path in test_files:
+            rel = path.relative_to(ROOT).as_posix()
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=rel)
             for node in ast.walk(tree):
                 if isinstance(node, ast.Call):

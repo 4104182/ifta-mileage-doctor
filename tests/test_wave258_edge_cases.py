@@ -27,6 +27,7 @@ class TestWave258EdgeCases(unittest.TestCase):
             [sys.executable, str(CLI), *args],
             capture_output=True,
             text=True,
+            timeout=30,
         )
 
     def test_duplicate_states_sum_and_duplicate_csv_columns_rejected(self):
