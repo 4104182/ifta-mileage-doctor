@@ -33,6 +33,14 @@ class TestWave294Metadata(unittest.TestCase):
         self.assertIs(data.get("isAccessibleForFree"), True)
         self.assertNotIn("offers", data)
         self.assertNotIn("price", data)
+        meta_match = re.search(
+            r'<meta\s+name="description"\s+content="([^"]+)">',
+            self.html,
+        )
+        self.assertIsNotNone(meta_match)
+        meta_desc = meta_match.group(1)
+        self.assertLessEqual(len(meta_desc), 155)
+        self.assertEqual(data.get("description"), meta_desc)
 
     def test_inline_svg_favicon_prevents_404(self):
         match = re.search(
