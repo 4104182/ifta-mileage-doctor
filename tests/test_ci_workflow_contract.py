@@ -15,6 +15,8 @@ class TestCiWorkflowContract(unittest.TestCase):
         self.assertRegex(text, re.compile(r"^permissions:\s*\n\s+contents:\s*read\s*$", re.M))
         self.assertRegex(text, re.compile(r"^concurrency:", re.M))
         self.assertIn("cancel-in-progress: true", text)
+        self.assertEqual(text.count("timeout-minutes: 10"), 2)
+        self.assertEqual(text.count("persist-credentials: false"), 2)
         self.assertIn("python3 -m unittest discover -s tests -v", text)
         self.assertIn("node --test tests/*.cjs", text)
 
