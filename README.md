@@ -99,6 +99,10 @@ rate for each jurisdiction for the quarter you file.
 * Tax due per state is net gallons times that state's rate,
   rounded to cents. A negative tax due is a credit, and the grand total is
   the sum of per-state tax due.
+* Tax rates are reported with all their published decimals (at least two,
+  up to six; trailing zeros beyond two decimals are trimmed). For example,
+  a rate of `0.1925` stays `0.1925` in text, JSON, and CSV reports (rather
+  than rounding to `0.19`), while `0.20` stays `0.20`.
 * A state with miles but no rate gets no tax due (shown as `n/a`),
   and the grand total is `n/a` until the rate is supplied. A state
   with fuel but no miles still counts as tax-paid fuel for that
