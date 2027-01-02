@@ -255,8 +255,8 @@ test("stale clipboard resolve after edit or reset does not flash Copied! label",
 test("KPI summary strip populates on run, highlights credits/check status, and clears on edit", () => {
   const h = harness();
   assert.equal(h.els["summary-strip"].hidden, true);
-  assert.match(html, /<textarea id="fuel" placeholder="[^"]*JSON or CSV[^"]*">/);
-  assert.match(html, /<textarea id="rates" placeholder="[^"]*rates JSON[^"]*">/);
+  assert.match(html, /<textarea id="fuel" placeholder="[^"]*JSON or CSV[^"]*"[^>]*>/);
+  assert.match(html, /<textarea id="rates" placeholder="[^"]*rates JSON[^"]*"[^>]*>/);
   assert.match(html, /File read cancelled\. Paste trips JSON\/CSV or select a file\./);
 
   h.els.quarter.value = "2026-Q3";
@@ -570,7 +570,7 @@ test("state filter input does not truncate pasted whitespace or invalid codes vi
   const fs = require("node:fs");
   const path = require("node:path");
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
-  assert.match(html, /<input type="text" id="state" placeholder="TX">/);
+  assert.match(html, /<input type="text" id="state" placeholder="TX"[^>]*>/);
   assert.doesNotMatch(html, /id="state"[^>]*maxlength=/);
 });
 
@@ -678,4 +678,15 @@ test("runReport uses pyTrim for state check so Python-only whitespace skips extr
     assert.equal(calls, 2, `Expected 2 runTool calls (report + JSON summary) for U+${ws.charCodeAt(0).toString(16).toUpperCase()}, got ${calls}`);
     assert.equal(h.els["check-badge"].textContent, "CHECK PASSED");
   }
+});
+
+test("structured text inputs disable spellcheck and autocomplete without truncating state", () => {
+  for (const id of ["input", "fuel", "rates", "quarter", "state"]) {
+    assert.match(html, new RegExp(`<[^>]*id="${id}"[^>]*spellcheck="false"[^>]*>`));
+  }
+  for (const id of ["quarter", "state"]) {
+    assert.match(html, new RegExp(`<input[^>]*id="${id}"[^>]*autocomplete="off"[^>]*>`));
+  }
+  assert.match(html, /<input[^>]*id="state"[^>]*autocapitalize="characters"[^>]*>/);
+  assert.doesNotMatch(html, /id="state"[^>]*maxlength=/);
 });

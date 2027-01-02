@@ -129,7 +129,7 @@
       </div>
     </div>
     <label for="input">Trips JSON or CSV (miles by state)</label>
-    <textarea id="input" placeholder="Paste trips JSON or CSV (state,miles) here, or load the sample."></textarea>
+    <textarea id="input" placeholder="Paste trips JSON or CSV (state,miles) here, or load the sample." spellcheck="false"></textarea>
     <label for="fuel-file">Fuel JSON or CSV file <span class="hint">(or paste fuel JSON/CSV below)</span></label>
     <div class="dropzone" id="fuel-file-dropzone" data-dropzone="fuel" role="region" aria-label="Fuel file dropzone">
       <input type="file" id="fuel-file" accept=".json,.csv,application/json,text/csv" aria-describedby="fuel-file-hint fuel-file-status">
@@ -139,7 +139,7 @@
       </div>
     </div>
     <label for="fuel">Fuel JSON or CSV (gallons by state)</label>
-    <textarea id="fuel" placeholder="Paste fuel JSON or CSV (state,gallons) here, or drop a file above."></textarea>
+    <textarea id="fuel" placeholder="Paste fuel JSON or CSV (state,gallons) here, or drop a file above." spellcheck="false"></textarea>
     <label for="rates-file">Rates JSON file <span class="hint">(or paste rates JSON below)</span></label>
     <div class="dropzone" id="rates-file-dropzone" data-dropzone="rates" role="region" aria-label="Rates file dropzone">
       <input type="file" id="rates-file" accept=".json,application/json" aria-describedby="rates-file-hint rates-file-status">
@@ -149,15 +149,15 @@
       </div>
     </div>
     <label for="rates">Rates JSON (tax rate per gallon by state)</label>
-    <textarea id="rates" placeholder="Paste rates JSON (e.g. {&quot;TX&quot;: 0.20}) here, or drop a file above."></textarea>
+    <textarea id="rates" placeholder="Paste rates JSON (e.g. {&quot;TX&quot;: 0.20}) here, or drop a file above." spellcheck="false"></textarea>
     <div class="row">
       <div>
         <label for="quarter">Quarter label <span class="hint">(optional, CLI --quarter)</span></label>
-        <input type="text" id="quarter" placeholder="2026-Q3">
+        <input type="text" id="quarter" placeholder="2026-Q3" autocomplete="off" spellcheck="false">
       </div>
       <div>
         <label for="state">Show one state only <span class="hint">(optional, CLI --state)</span></label>
-        <input type="text" id="state" placeholder="TX">
+        <input type="text" id="state" placeholder="TX" autocomplete="off" autocapitalize="characters" spellcheck="false">
       </div>
     </div>
     <div class="checkrow">
