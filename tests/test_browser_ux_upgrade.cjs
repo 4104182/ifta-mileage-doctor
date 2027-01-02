@@ -690,3 +690,13 @@ test("structured text inputs disable spellcheck and autocomplete without truncat
   assert.match(html, /<input[^>]*id="state"[^>]*autocapitalize="characters"[^>]*>/);
   assert.doesNotMatch(html, /id="state"[^>]*maxlength=/);
 });
+
+test("structured textareas and filter inputs disable mobile autocorrect and JSON/CSV autocapitalize", () => {
+  for (const id of ["input", "fuel", "rates"]) {
+    assert.match(html, new RegExp(`<textarea[^>]*id="${id}"[^>]*autocapitalize="off"[^>]*>`));
+    assert.match(html, new RegExp(`<textarea[^>]*id="${id}"[^>]*autocorrect="off"[^>]*>`));
+  }
+  for (const id of ["quarter", "state"]) {
+    assert.match(html, new RegExp(`<input[^>]*id="${id}"[^>]*autocorrect="off"[^>]*>`));
+  }
+});
